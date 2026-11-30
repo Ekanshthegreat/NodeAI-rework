@@ -4,6 +4,7 @@ import { Play, Pause, SkipBack, SkipForward, Download } from 'lucide-react';
 import { useFleetStore } from '../store/useFleetStore';
 import { replayFrame, recordingDuration } from '../simulation/replay';
 import FleetMap from '../components/FleetMap';
+import FleetScene from '../components/FleetScene';
 export default function ReplayPage() {
   const fleet = useFleetStore((s) => s.fleet);
   const available = fleet.missions
@@ -15,7 +16,8 @@ export default function ReplayPage() {
   const [chosen, setChosen] = useState(''),
     [offset, setOffset] = useState(0),
     [playing, setPlaying] = useState(false),
-    [speed, setSpeed] = useState(1);
+    [speed, setSpeed] = useState(1),
+    [view, setView] = useState<'2d' | '3d'>('2d');
   const selected = available.find((m) => m.id === chosen) ?? available[0];
   const record = selected ? fleet.recordings[selected.id] : null;
   const duration = record ? recordingDuration(record) : 0;
@@ -159,11 +161,28 @@ export default function ReplayPage() {
             <section className="panel">
               <div className="panel-heading">
                 <h2>Recorded fleet</h2>
+                <div className="segmented" role="group" aria-label="Replay map view">
+                  <button aria-pressed={view === '2d'} onClick={() => setView('2d')}>
+                    2D
+                  </button>
+                  <button aria-pressed={view === '3d'} onClick={() => setView('3d')}>
+                    3D
+                  </button>
+                </div>
                 <span className="status">
                   {frame.status} · {frame.robotId}
                 </span>
               </div>
-              <FleetMap site={fleet.site} robots={frame.robots} selectedRobot={frame.robotId} />
+              {view === '2d' ? (
+                <FleetMap site={fleet.site} robots={frame.robots} selectedRobot={frame.robotId} />
+              ) : (
+                <FleetScene
+                  site={fleet.site}
+                  robots={frame.robots}
+                  selectedRobot={frame.robotId}
+                  interpolate={false}
+                />
+              )}
             </section>
             <section className="panel event-panel">
               <h2>Events at this position</h2>

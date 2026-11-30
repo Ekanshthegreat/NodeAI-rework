@@ -13,6 +13,7 @@ export default function RobotMesh({
   showClearance = false,
   waitingFor,
   onSelect,
+  interpolate = true,
 }: {
   robot: Robot;
   position: [number, number, number];
@@ -22,6 +23,7 @@ export default function RobotMesh({
   showClearance?: boolean;
   waitingFor?: string | null;
   onSelect?: (id: string) => void;
+  interpolate?: boolean;
 }) {
   const invalidate = useThree((state) => state.invalidate);
   const x = position[0],
@@ -30,9 +32,16 @@ export default function RobotMesh({
   useEffect(() => invalidate(), [invalidate, x, z, heading]);
   const body = useRef<Group>(null);
   const initial = useRef({ position, rotation });
+  useEffect(() => {
+    if (!interpolate && body.current) {
+      body.current.position.set(x, 0, z);
+      body.current.rotation.y = heading;
+      invalidate();
+    }
+  }, [interpolate, x, z, heading, invalidate]);
   const wheels = useRef<(Group | null)[]>([]);
   useFrame((_, delta) => {
-    if (!body.current) return;
+    if (!body.current || !interpolate) return;
     const beforeX = body.current.position.x,
       beforeZ = body.current.position.z;
     const blend = 1 - Math.exp(-14 * Math.min(delta, 0.05));

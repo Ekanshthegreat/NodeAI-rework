@@ -51,6 +51,7 @@ export default function Scene({
   showRoutes,
   showLabels,
   showClearance,
+  interpolate,
 }: {
   site: Site;
   robots: Robot[];
@@ -60,6 +61,7 @@ export default function Scene({
   showRoutes: boolean;
   showLabels: boolean;
   showClearance: boolean;
+  interpolate: boolean;
 }) {
   return (
     <group>
@@ -136,6 +138,7 @@ export default function Scene({
           selected={robot.id === selectedRobot}
           showLabel={showLabels}
           showClearance={showClearance}
+          interpolate={interpolate}
           waitingFor={
             missions.find((m) => m.robotId === robot.id && m.status === 'active')?.traffic
               ?.waitingFor

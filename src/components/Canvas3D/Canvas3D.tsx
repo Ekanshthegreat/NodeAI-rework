@@ -65,12 +65,14 @@ export function Canvas3D({
   missions = [],
   selectedRobot,
   onSelect,
+  interpolate = true,
 }: {
   site: Site;
   robots: Robot[];
   missions?: Execution[];
   selectedRobot?: string | null;
   onSelect?: (id: string) => void;
+  interpolate?: boolean;
 }) {
   const [view, setView] = useState<CameraView>('overview');
   const [revision, setRevision] = useState(0);
@@ -152,6 +154,7 @@ export function Canvas3D({
             showRoutes={routes}
             showLabels={labels}
             showClearance={clearance}
+            interpolate={interpolate}
           />
           <Grid
             args={[20, 20]}
