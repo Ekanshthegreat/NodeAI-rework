@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   createDemoState,
   submitMission,
+  submitMissions,
   tickFleet,
   setMissionPaused,
   cancelMission,
@@ -76,6 +77,7 @@ interface FleetStore {
   storageWarning: string | null;
   tick: () => void;
   submit: (text: string) => void;
+  submitMany: (commands: string[]) => void;
   pauseMission: (id: string, paused: boolean) => void;
   cancel: (id: string) => void;
   fault: (robotId: string, type: Fault) => void;
@@ -104,6 +106,10 @@ export const useFleetStore = create<FleetStore>((set, get) => {
     },
     submit: (text) => {
       apply(submitMission(get().fleet, text));
+      get().save();
+    },
+    submitMany: (commands) => {
+      apply(submitMissions(get().fleet, commands));
       get().save();
     },
     pauseMission: (id, paused) => {

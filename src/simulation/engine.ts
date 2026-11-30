@@ -310,6 +310,12 @@ export function submitMission(state: FleetState, text: string): FleetState {
   capture(s, m, true);
   return s;
 }
+/** Publish a batch only after every submission has validated. */
+export function submitMissions(state: FleetState, commands: string[]): FleetState {
+  if (!commands.length || commands.length > state.robots.length)
+    throw new Error('Submit between one mission and the fleet size');
+  return commands.reduce((next, command) => submitMission(next, command), state);
+}
 export function setMissionPaused(state: FleetState, id: string, paused: boolean): FleetState {
   const s = copy(state),
     m = s.missions.find((x) => x.id === id);

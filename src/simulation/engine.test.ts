@@ -3,6 +3,7 @@ import { ROBOT_SEPARATION } from './traffic';
 import {
   createDemoState,
   submitMission,
+  submitMissions,
   tickFleet,
   injectFault,
   clearFault,
@@ -237,4 +238,15 @@ it('turns to face a clear route, accelerates, and brakes at the destination', ()
   expect(maximumSpeed).toBe(1.5);
   expect(state.missions[0].status).toBe('completed');
   expect(state.robots[0].speed).toBe(0);
+});
+
+it('validates the whole fleet submission before publishing any mission', () => {
+  const state = createDemoState(0),
+    before = structuredClone(state);
+  expect(() => submitMissions(state, ['Go to Pharmacy', 'Go to Unknown'])).toThrow();
+  expect(state).toEqual(before);
+  const next = submitMissions(state, ['Inspect Ward B', 'Go to Pharmacy']);
+  expect(next.missions).toHaveLength(2);
+  expect(new Set(next.missions.map((m) => m.robotId)).size).toBe(2);
+  expect(() => submitMissions(state, [])).toThrow();
 });

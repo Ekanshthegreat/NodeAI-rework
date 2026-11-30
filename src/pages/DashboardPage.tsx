@@ -168,7 +168,7 @@ export default function DashboardPage() {
             )}
             onClick={() => {
               try {
-                for (let i = 0; i < fleet.robots.length; i++) store.submit('Inspect Ward B');
+                store.submitMany(fleet.robots.map(() => 'Inspect Ward B'));
                 setError('');
                 toast.success('Fleet dispatched to separate stopping positions at Ward B');
               } catch (err) {
