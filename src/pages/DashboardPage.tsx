@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { useFleetStore } from '../store/useFleetStore';
 import FleetMap from '../components/FleetMap';
 import FleetScene from '../components/FleetScene';
+import { remainingRouteDistance } from '../lib/planner_path';
 const example = 'Deliver supplies from Pharmacy to Ward A';
 const message = (error: unknown) => (error instanceof Error ? error.message : 'Operation failed');
 export default function DashboardPage() {
@@ -272,6 +273,20 @@ export default function DashboardPage() {
                         : `Step ${Math.min(m.step + 1, m.plan.subtasks.length)} of ${m.plan.subtasks.length}: ${m.plan.subtasks[m.step]?.verb ?? 'finished'}`}{' '}
                       · {m.retries} reassignments{m.hasCargo ? ' · carrying simulated cargo' : ''}
                     </p>
+                    {['active', 'paused'].includes(m.status) && (
+                      <p className="field-help">
+                        {remainingRouteDistance(
+                          m.route,
+                          m.waypoint,
+                          fleet.robots.find((r) => r.id === m.robotId)!.pose
+                        ).toFixed(1)}{' '}
+                        m remaining on this leg
+                        {' · '}
+                        {(m.activeMs / 1000).toFixed(1)} s active
+                        {' · '}
+                        {m.traffic?.reroutes ?? 0} traffic reroutes
+                      </p>
+                    )}
                     {m.error && <p className="inline-error">{m.error}</p>}
                     {m.status === 'active' && m.traffic?.waitingFor && (
                       <p className="traffic-notice" role="status">

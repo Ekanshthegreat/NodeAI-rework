@@ -1,7 +1,7 @@
 import type { Robot, Site, Mission, MissionPlan } from '../types';
 import { compileNLToPlan } from '../lib/planner';
 import { resolveAnchor } from '../lib/anchors';
-import { planPath, type PathPoint } from '../lib/planner_path';
+import { planPath, remainingRouteDistance, type PathPoint } from '../lib/planner_path';
 import {
   movementBlocker,
   occupiedRobots,
@@ -414,13 +414,7 @@ function recover(s: FleetState, m: Execution, old: Robot): void {
 function advance(s: FleetState, robot: Robot, m: Execution, movements: Movement[]): boolean {
   const traffic = (m.traffic ??= { waitingFor: null, waitMs: 0, reroutes: 0 });
   const seconds = TICK_MS / 1000;
-  const remaining = [robot.pose, ...m.route.slice(m.waypoint)];
-  const distanceLeft = remaining
-    .slice(1)
-    .reduce(
-      (sum, point, i) => sum + Math.hypot(point.x - remaining[i].x, point.y - remaining[i].y),
-      0
-    );
+  const distanceLeft = remainingRouteDistance(m.route, m.waypoint, robot.pose);
   const brakingSpeed = Math.max(
     0,
     Math.sqrt((ACCELERATION * seconds) ** 2 + 2 * ACCELERATION * distanceLeft) -

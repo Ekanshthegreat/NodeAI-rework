@@ -345,6 +345,20 @@ export function addHeadingsToPath(points: Point[]): PathPoint[] {
     return { ...p, theta: Math.atan2(next.y - prev.y, next.x - prev.x) };
   });
 }
+export function remainingRouteDistance(
+  route: PathPoint[],
+  waypoint: number,
+  position: Point
+): number {
+  let distance = 0,
+    previous = position;
+  for (let i = Math.max(0, waypoint); i < route.length; i++) {
+    distance += Math.hypot(route[i].x - previous.x, route[i].y - previous.y);
+    previous = route[i];
+  }
+  return distance;
+}
+
 export function compileMissionPath(
   _mission: unknown,
   plan: MissionPlan,

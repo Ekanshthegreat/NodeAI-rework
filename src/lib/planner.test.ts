@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planPath, isSegmentClear } from './planner_path';
+import { planPath, isSegmentClear, remainingRouteDistance } from './planner_path';
 import { compileNLToPlan } from './planner';
 const robot = { id: 'r1', pose: { x: 0, y: 0 }, status: 'IDLE', battery: 0.8 };
 describe('mission compilation', () => {
@@ -143,4 +143,15 @@ it('smooths a wall detour while checking every rounded segment for clearance', (
     );
   });
   expect(turns.length).toBeLessThanOrEqual(2);
+});
+
+it('measures the current leg from the robot rather than the old route origin', () => {
+  const route = [
+    { x: 0, y: 0, theta: 0 },
+    { x: 3, y: 0, theta: 0 },
+    { x: 3, y: 4, theta: 0 },
+  ];
+  expect(remainingRouteDistance(route, 1, { x: 2, y: 0 })).toBe(5);
+  expect(remainingRouteDistance(route, 2, { x: 3, y: 2 })).toBe(2);
+  expect(remainingRouteDistance(route, 3, { x: 3, y: 4 })).toBe(0);
 });
