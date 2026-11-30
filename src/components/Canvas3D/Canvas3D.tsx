@@ -18,6 +18,10 @@ function CameraRig({
 }) {
   const controls = useRef<ElementRef<typeof OrbitControls>>(null);
   const camera = useThree((s) => s.camera);
+  const invalidate = useThree((s) => s.invalidate);
+  const robotX = robot?.pose.x,
+    robotY = robot?.pose.y;
+  useEffect(() => invalidate(), [invalidate, robotX, robotY, view]);
   const target = useRef(new Vector3());
   const movement = useRef(new Vector3());
   useEffect(() => {
@@ -31,10 +35,12 @@ function CameraRig({
     if (view !== 'follow' || !robot || !controls.current) return;
     const current = controls.current.target;
     target.current.set(robot.pose.x, 0, robot.pose.y);
+    if (target.current.distanceToSquared(current) < 0.000001) return;
+    invalidate();
     movement.current
       .copy(target.current)
       .sub(current)
-      .multiplyScalar(1 - Math.exp(-5 * delta));
+      .multiplyScalar(1 - Math.exp(-5 * Math.min(delta, 0.05)));
     camera.position.add(movement.current);
     current.add(movement.current);
     controls.current.update();
@@ -114,6 +120,7 @@ export function Canvas3D({
       </div>
       <div className="scene-viewport">
         <Canvas
+          frameloop="demand"
           shadows
           dpr={[1, 1.5]}
           camera={{ position: [20, 21, 24], fov: 43, near: 0.1, far: 100 }}

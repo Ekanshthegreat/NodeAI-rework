@@ -1,5 +1,5 @@
-import { useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useEffect, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Html, RoundedBox } from '@react-three/drei';
 import { Group, MathUtils } from 'three';
 import type { Robot } from '../../types';
@@ -23,6 +23,11 @@ export default function RobotMesh({
   waitingFor?: string | null;
   onSelect?: (id: string) => void;
 }) {
+  const invalidate = useThree((state) => state.invalidate);
+  const x = position[0],
+    z = position[2],
+    heading = rotation[1];
+  useEffect(() => invalidate(), [invalidate, x, z, heading]);
   const body = useRef<Group>(null);
   const initial = useRef({ position, rotation });
   const wheels = useRef<(Group | null)[]>([]);
@@ -30,7 +35,7 @@ export default function RobotMesh({
     if (!body.current) return;
     const beforeX = body.current.position.x,
       beforeZ = body.current.position.z;
-    const blend = 1 - Math.exp(-14 * delta);
+    const blend = 1 - Math.exp(-14 * Math.min(delta, 0.05));
     body.current.position.x = MathUtils.lerp(body.current.position.x, position[0], blend);
     body.current.position.z = MathUtils.lerp(body.current.position.z, position[2], blend);
     const angle = rotation[1] - body.current.rotation.y;
@@ -39,6 +44,16 @@ export default function RobotMesh({
       (body.current.position.x - beforeX) * Math.cos(body.current.rotation.y) -
       (body.current.position.z - beforeZ) * Math.sin(body.current.rotation.y);
     for (const wheel of wheels.current) if (wheel) wheel.rotation.z -= travel / 0.15;
+    if (
+      Math.hypot(body.current.position.x - x, body.current.position.z - z) > 0.0001 ||
+      Math.abs(
+        Math.atan2(
+          Math.sin(heading - body.current.rotation.y),
+          Math.cos(heading - body.current.rotation.y)
+        )
+      ) > 0.0001
+    )
+      invalidate();
   });
   const color =
     robot.status === 'BLOCKED' || robot.status === 'ERROR' || waitingFor
