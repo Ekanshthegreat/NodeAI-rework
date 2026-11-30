@@ -75,13 +75,11 @@ function inPolygon(p: Point, poly: Point[]): boolean {
   }
   return inside;
 }
-export function isSegmentClear(
-  a: Point,
-  b: Point,
+export function createSegmentChecker(
   obstacles: Obstacle[] = [],
   noGo: NoGo[] = [],
   clearanceMeters = 0
-): boolean {
+): (a: Point, b: Point) => boolean {
   const polygons = [
     ...obstacles.map(({ rect: r }) => [
       { x: r.x, y: r.y },
@@ -91,24 +89,35 @@ export function isSegmentClear(
     ]),
     ...noGo.map((z) => z.poly),
   ];
-  return polygons.every(
-    (poly) =>
-      !inPolygon(a, poly) &&
-      !inPolygon(b, poly) &&
-      poly.every((p, i) => {
-        const q = poly[(i + 1) % poly.length];
-        return (
-          !intersects(a, b, p, q) &&
-          (clearanceMeters === 0 ||
-            Math.min(
-              distanceToSegment(a, p, q),
-              distanceToSegment(b, p, q),
-              distanceToSegment(p, a, b),
-              distanceToSegment(q, a, b)
-            ) >= clearanceMeters)
-        );
-      })
-  );
+  return (a, b) =>
+    polygons.every(
+      (poly) =>
+        !inPolygon(a, poly) &&
+        !inPolygon(b, poly) &&
+        poly.every((p, i) => {
+          const q = poly[(i + 1) % poly.length];
+          return (
+            !intersects(a, b, p, q) &&
+            (clearanceMeters === 0 ||
+              Math.min(
+                distanceToSegment(a, p, q),
+                distanceToSegment(b, p, q),
+                distanceToSegment(p, a, b),
+                distanceToSegment(q, a, b)
+              ) >= clearanceMeters)
+          );
+        })
+    );
+}
+
+export function isSegmentClear(
+  a: Point,
+  b: Point,
+  obstacles: Obstacle[] = [],
+  noGo: NoGo[] = [],
+  clearanceMeters = 0
+): boolean {
+  return createSegmentChecker(obstacles, noGo, clearanceMeters)(a, b);
 }
 
 /** Four-neighbour A* with safe endpoint joins and footprint clearance. */
@@ -140,9 +149,9 @@ export function planPath({
     p.x <= b.maxX - clearanceMeters &&
     p.y >= b.minY + clearanceMeters &&
     p.y <= b.maxY - clearanceMeters;
+  const mapClear = createSegmentChecker(obstacles, noGo, clearanceMeters);
   const clear = (a: Point, b: Point) =>
-    isSegmentClear(a, b, obstacles, noGo, clearanceMeters) &&
-    occupied.every((disc) => distanceToSegment(disc, a, b) >= disc.radius - 1e-9);
+    mapClear(a, b) && occupied.every((disc) => distanceToSegment(disc, a, b) >= disc.radius - 1e-9);
   if (!within(start) || !within(goal)) throw new Error('Route endpoint is outside the map');
   if (!clear(start, start) || !clear(goal, goal)) throw new Error('Route endpoint is blocked');
   if (start.x === goal.x && start.y === goal.y) return [{ ...start, theta: 0 }];
