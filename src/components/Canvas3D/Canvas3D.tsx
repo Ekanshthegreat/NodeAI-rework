@@ -66,6 +66,7 @@ export function Canvas3D({
   selectedRobot,
   onSelect,
   interpolate = true,
+  controls = true,
 }: {
   site: Site;
   robots: Robot[];
@@ -73,6 +74,7 @@ export function Canvas3D({
   selectedRobot?: string | null;
   onSelect?: (id: string) => void;
   interpolate?: boolean;
+  controls?: boolean;
 }) {
   const [view, setView] = useState<CameraView>('overview');
   const [revision, setRevision] = useState(0);
@@ -85,41 +87,51 @@ export function Canvas3D({
   const selectedMission = waiting.find((m) => m.robotId === selectedRobot);
   return (
     <div className="fleet-scene">
-      <div className="scene-toolbar">
-        <div className="segmented" role="group" aria-label="3D camera">
-          {(['overview', 'top', 'follow'] as const).map((mode) => (
-            <button
-              key={mode}
-              aria-pressed={cameraView === mode}
-              disabled={mode === 'follow' && !robot}
-              onClick={() => {
-                setView(mode);
-                setRevision((n) => n + 1);
-              }}
-            >
-              {mode === 'top' ? 'Top down' : mode === 'follow' ? 'Follow robot' : 'Overview'}
-            </button>
-          ))}
+      {controls && (
+        <div className="scene-toolbar">
+          <div className="segmented" role="group" aria-label="3D camera">
+            {(['overview', 'top', 'follow'] as const).map((mode) => (
+              <button
+                key={mode}
+                aria-pressed={cameraView === mode}
+                disabled={mode === 'follow' && !robot}
+                onClick={() => {
+                  setView(mode);
+                  setRevision((n) => n + 1);
+                }}
+              >
+                {mode === 'top' ? 'Top down' : mode === 'follow' ? 'Follow robot' : 'Overview'}
+              </button>
+            ))}
+          </div>
+          <div className="scene-layers">
+            <label>
+              <input
+                type="checkbox"
+                checked={clearance}
+                onChange={(e) => setClearance(e.target.checked)}
+              />
+              Clearance
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={routes}
+                onChange={(e) => setRoutes(e.target.checked)}
+              />
+              Routes
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={labels}
+                onChange={(e) => setLabels(e.target.checked)}
+              />
+              Labels
+            </label>
+          </div>
         </div>
-        <div className="scene-layers">
-          <label>
-            <input
-              type="checkbox"
-              checked={clearance}
-              onChange={(e) => setClearance(e.target.checked)}
-            />
-            Clearance
-          </label>
-          <label>
-            <input type="checkbox" checked={routes} onChange={(e) => setRoutes(e.target.checked)} />
-            Routes
-          </label>
-          <label>
-            <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} />
-            Labels
-          </label>
-        </div>
-      </div>
+      )}
       <div className="scene-viewport">
         <Canvas
           frameloop="demand"
@@ -171,16 +183,18 @@ export function Canvas3D({
           <CameraRig view={cameraView} robot={robot} revision={revision} />
         </Canvas>
       </div>
-      <div className="scene-footer">
-        <span>
-          {robot
-            ? `${robot.id} · ${selectedMission ? `yielding to ${selectedMission.traffic?.waitingFor}` : robot.status.toLowerCase()} · ${(robot.speed ?? 0).toFixed(2)} m/s · ${Math.round(robot.battery * 100)}% battery`
-            : waiting.length
-              ? `${waiting.length} robot${waiting.length === 1 ? '' : 's'} yielding`
-              : 'Select a robot to inspect or follow it'}
-        </span>
-        <span>Drag to orbit · Scroll to zoom · Right-drag to pan</span>
-      </div>
+      {controls && (
+        <div className="scene-footer">
+          <span>
+            {robot
+              ? `${robot.id} · ${selectedMission ? `yielding to ${selectedMission.traffic?.waitingFor}` : robot.status.toLowerCase()} · ${(robot.speed ?? 0).toFixed(2)} m/s · ${Math.round(robot.battery * 100)}% battery`
+              : waiting.length
+                ? `${waiting.length} robot${waiting.length === 1 ? '' : 's'} yielding`
+                : 'Select a robot to inspect or follow it'}
+          </span>
+          <span>Drag to orbit · Scroll to zoom · Right-drag to pan</span>
+        </div>
+      )}
     </div>
   );
 }

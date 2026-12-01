@@ -1,82 +1,132 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import FleetMap from '../components/FleetMap';
-import { createDemoState } from '../simulation/engine';
+import { Pause, Play, RotateCcw } from 'lucide-react';
+import FleetScene from '../components/FleetScene';
+import {
+  createDemoState,
+  injectFault,
+  submitMissions,
+  tickFleet,
+  type FleetState,
+} from '../simulation/engine';
 
-const reference = createDemoState(0);
-
+type Scenario = 'Delivery' | 'Shared destination' | 'Recovery';
+function preview(scenario: Scenario): FleetState {
+  return submitMissions(
+    createDemoState(0),
+    scenario === 'Shared destination'
+      ? Array(3).fill('Inspect Ward B')
+      : ['Deliver supplies from Pharmacy to Ward A']
+  );
+}
 export default function LoginPage() {
+  const [scenario, setScenario] = useState<Scenario>('Delivery');
+  const [fleet, setFleet] = useState(() => preview('Delivery'));
+  const [paused, setPaused] = useState(
+    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  );
+  useEffect(() => {
+    if (paused) return;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      setFleet((current) => {
+        let next = tickFleet(current);
+        if (scenario === 'Recovery' && next.elapsedMs >= 7000 && !next.faults['AGV-001'])
+          next = injectFault(next, 'AGV-001', 'BLOCKED');
+        const complete = next.missions.every((m) => ['completed', 'failed'].includes(m.status));
+        const finished = Math.max(...next.missions.map((m) => m.finishedAt ?? next.elapsedMs));
+        return complete && next.elapsedMs - finished > 3500 ? preview(scenario) : next;
+      });
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [paused, scenario]);
+  const choose = (next: Scenario) => {
+    setScenario(next);
+    setFleet(preview(next));
+  };
   return (
-    <main className="landing">
-      <header className="landing-brand">
-        <strong>NodeAI</strong>
-        <span>Robot mission workspace</span>
-        <a href="https://github.com/Ekanshthegreat/NodeAI-rework">GitHub ↗</a>
+    <main className="project-home">
+      <header className="home-nav">
+        <Link to="/" className="home-wordmark">
+          NodeAI
+        </Link>
+        <nav aria-label="Project links">
+          <Link to="/app/ros">ROS 2</Link>
+          <a href="https://github.com/Ekanshthegreat/NodeAI-rework">Source</a>
+        </nav>
       </header>
-      <div className="landing-body">
-        <div className="landing-intro">
-          <p className="eyebrow">Navigation / execution / replay</p>
-          <h1>Simulation and ROS navigation</h1>
-          <p className="lead">
-            A local fleet simulator and a ROS 2 navigation bridge. Choose a workspace to inspect
-            routes, send missions and follow execution.
-          </p>
+      <section className="home-heading">
+        <div>
+          <p className="eyebrow">Hospital Alpha · Interactive preview</p>
+          <h1>Robot mission control.</h1>
+          <p>ROS 2 navigation and a local fleet simulator.</p>
         </div>
-        <div className="workspace-picker">
-          <div className="workspace-options">
-            <Link to="/app" className="workspace-option">
-              <span className="option-number">01</span>
-              <div>
-                <h2>
-                  Local fleet <span aria-hidden="true">→</span>
-                </h2>
-                <p>Three robots on a static site. Dispatch, inject a fault, then replay the run.</p>
-                <small>Runs in this browser · no setup</small>
-              </div>
-            </Link>
-            <Link to="/app/ros" className="workspace-option">
-              <span className="option-number">02</span>
-              <div>
-                <h2>
-                  ROS 2 bridge <span aria-hidden="true">→</span>
-                </h2>
-                <p>Send Nav2 poses or waypoint routes. Inspect telemetry and action results.</p>
-                <small>Requires a running Jazzy bridge and Nav2 server</small>
-              </div>
-            </Link>
-            <div className="session-recipe">
-              <h2>A first simulation run</h2>
-              <code>Deliver supplies from Pharmacy to Ward A</code>
-              <p>
-                Dispatch this command, block the assigned robot, and watch the replacement finish.
-                Open Replay to inspect the recorded positions and events.
-              </p>
-            </div>
+        <Link className="primary-button" to="/app">
+          Open simulator
+        </Link>
+      </section>
+      <section className="home-preview" aria-label="Interactive fleet preview">
+        <div className="preview-topline">
+          <div className="segmented" role="group" aria-label="Preview scenario">
+            {(['Delivery', 'Shared destination', 'Recovery'] as const).map((name) => (
+              <button key={name} aria-pressed={scenario === name} onClick={() => choose(name)}>
+                {name}
+              </button>
+            ))}
           </div>
-          <figure className="reference-map">
-            <figcaption>
-              Hospital Alpha <span>Reference layout · metres</span>
-            </figcaption>
-            <FleetMap site={reference.site} robots={reference.robots} />
-          </figure>
+          <span>Local simulation · {(fleet.elapsedMs / 1000).toFixed(1)} s</span>
         </div>
-        <footer className="project-footer">
-          <div>
-            <a href="https://github.com/Ekanshthegreat/NodeAI-rework/blob/main/docs/DEMO.md">
-              Demo guide
-            </a>
-            <a href="https://github.com/Ekanshthegreat/NodeAI-rework/blob/main/docs/ARCHITECTURE.md">
-              Architecture
-            </a>
-            <a href="https://github.com/Ekanshthegreat/NodeAI-rework/blob/main/docs/ROS2.md">
-              ROS setup
-            </a>
+        <FleetScene
+          site={fleet.site}
+          robots={fleet.robots}
+          missions={fleet.missions}
+          controls={false}
+        />
+        <div className="preview-bottomline">
+          <div className="preview-fleet">
+            {fleet.robots.map((robot) => (
+              <span key={robot.id}>
+                <i
+                  className={
+                    robot.status === 'BLOCKED'
+                      ? 'robot-blocked'
+                      : robot.status === 'ACTIVE'
+                        ? 'robot-moving'
+                        : ''
+                  }
+                />
+                {robot.id}
+                <small>{robot.status.toLowerCase()}</small>
+              </span>
+            ))}
           </div>
-          <p>
-            Local robots yield and reroute around occupied space. ROS navigation uses the connected
-            Nav2 stack.
-          </p>
-        </footer>
-      </div>
+          <div className="preview-actions">
+            <button
+              className="quiet-button"
+              aria-label={paused ? 'Play preview' : 'Pause preview'}
+              onClick={() => setPaused(!paused)}
+            >
+              {paused ? <Play size={16} /> : <Pause size={16} />}
+            </button>
+            <button
+              className="quiet-button"
+              aria-label="Restart preview"
+              onClick={() => setFleet(preview(scenario))}
+            >
+              <RotateCcw size={16} />
+            </button>
+          </div>
+        </div>
+      </section>
+      <footer className="home-footer">
+        <span>{fleet.events[fleet.events.length - 1]?.message ?? 'Ready'}</span>
+        <div>
+          <Link to="/app/ros">Connect a ROS 2 bridge</Link>
+          <a href="https://github.com/Ekanshthegreat/NodeAI-rework/blob/main/docs/ROS2.md">
+            Bridge setup
+          </a>
+        </div>
+      </footer>
     </main>
   );
 }
