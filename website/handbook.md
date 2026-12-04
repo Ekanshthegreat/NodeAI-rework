@@ -1,4 +1,4 @@
-# A map of the system.
+# NodeAI
 
 NodeAI connects typed mission plans, a local fleet simulator and a separate ROS 2 navigation bridge. This handbook follows the boundaries between them.
 

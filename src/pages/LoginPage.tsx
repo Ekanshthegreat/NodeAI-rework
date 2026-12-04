@@ -89,26 +89,25 @@ export default function LoginPage() {
           <a href="https://github.com/Ekanshthegreat/NodeAI-rework">GitHub</a>
         </nav>
         <Link to="/app" className="node-nav-cta">
-          Launch mission control
+          Open simulator
         </Link>
       </header>
       <section className="node-hero">
         <div className="hero-copy">
           <p className="node-kicker">OPEN SOURCE ROBOT ORCHESTRATION</p>
           <h1>
-            A fleet.
-            <br />A mission.
+            Robot fleet
             <br />
-            <em>A way forward.</em>
+            <em>simulation.</em>
           </h1>
           <p className="node-deck">
-            Plan the work. Navigate the unexpected.
+            A TypeScript simulator and a ROS 2 navigation bridge.
             <br />
-            Keep every robot moving with purpose.
+            Typed missions, path planning, fault recovery, and replay.
           </p>
           <div className="node-hero-actions">
             <Link to="/app" className="node-button">
-              Explore mission control
+              Run the simulator
             </Link>
             <a className="node-text-link" href={docs}>
               Read the docs
@@ -130,24 +129,20 @@ export default function LoginPage() {
         <div className="hero-bottom">
           <span>TypeScript simulator · ROS 2 navigation bridge</span>
           <button type="button" onClick={showPlayground}>
-            Explore the system
+            View the simulation
           </button>
         </div>
       </section>
       <section className="node-playground" id="live">
         <div className="section-heading">
           <div>
-            <p className="node-kicker">THE WORK, IN MOTION</p>
-            <h2>
-              Less explaining.
-              <br />
-              <em>More exploring.</em>
-            </h2>
+            <p className="node-kicker">BROWSER SIMULATOR</p>
+            <h2>Local fleet simulation.</h2>
           </div>
           <p>
-            Dispatch a delivery. Share a destination.
+            Three scenarios using the same state machine.
             <br />
-            Stop a robot and watch the handoff.
+            No backend or robot hardware required.
           </p>
         </div>
         <section className="live-workspace" aria-label="Interactive fleet preview">
@@ -212,19 +207,15 @@ export default function LoginPage() {
       <section className="node-system">
         <div className="section-heading">
           <div>
-            <p className="node-kicker">SMALL PARTS. CLEAR BOUNDARIES.</p>
-            <h2>
-              Follow the mission.
-              <br />
-              <em>Understand the system.</em>
-            </h2>
+            <p className="node-kicker">IMPLEMENTATION</p>
+            <h2>How a mission runs.</h2>
           </div>
           <a href={`${docs}architecture.html`} className="node-text-link">
-            Inside the architecture
+            Architecture guide
           </a>
         </div>
         <div className="system-stages">
-          <a href={`${docs}architecture.html#a-mission-from-input-to-replay`}>
+          <a href="https://github.com/Ekanshthegreat/NodeAI-rework/blob/main/src/lib/planner.ts">
             <div className="mini-plan" aria-hidden="true">
               <span>“Deliver supplies to Ward A”</span>
               <div>
@@ -233,58 +224,53 @@ export default function LoginPage() {
                 <b>deliver</b>
               </div>
             </div>
-            <h3>Intent becomes a plan.</h3>
-            <p>A constrained command becomes typed, validated tasks.</p>
-            <span className="stage-link">Mission lifecycle</span>
+            <h3>Command parser</h3>
+            <p>A constrained grammar produces a Zod-validated mission plan.</p>
+            <span className="stage-link">src/lib/planner.ts</span>
           </a>
-          <a href={`${docs}architecture.html#execution-and-recovery`}>
+          <a href="https://github.com/Ekanshthegreat/NodeAI-rework/blob/main/src/simulation/engine.ts">
             <div className="mini-recovery" aria-hidden="true">
               <span>AGV-001</span>
               <i />
               <span>AGV-002</span>
             </div>
-            <h3>The work finds a way.</h3>
-            <p>Bounded recovery reassigns a mission when a robot stops.</p>
-            <span className="stage-link">Recovery & routing</span>
+            <h3>Fleet state machine</h3>
+            <p>Immutable state transitions handle navigation, faults, and one reassignment.</p>
+            <span className="stage-link">src/simulation/engine.ts</span>
           </a>
-          <a href={`${docs}ros2.html`}>
+          <a href="https://github.com/Ekanshthegreat/NodeAI-rework/tree/main/ros2/nodeai_bridge">
             <div className="mini-bridge" aria-hidden="true">
               <span>Browser</span>
               <b>MQTT</b>
               <span>ROS 2</span>
             </div>
-            <h3>Simulation meets ROS.</h3>
-            <p>A separate bridge connects mission control to Nav2 actions.</p>
-            <span className="stage-link">ROS 2 integration</span>
+            <h3>ROS 2 bridge</h3>
+            <p>MQTT transports commands to a separate Nav2 action runtime.</p>
+            <span className="stage-link">ros2/nodeai_bridge</span>
           </a>
         </div>
       </section>
-      <section className="node-closing">
-        <p className="node-kicker">YOUR NEXT MISSION</p>
-        <h2>
-          Go from watching
-          <br />
-          to <em>understanding.</em>
-        </h2>
+      <section className="node-start">
         <div>
-          <a href={docs} className="node-button">
-            Open the handbook
+          <p className="node-kicker">RUN LOCALLY</p>
+          <h2>Start with the simulator.</h2>
+          <p>Node.js 22.12 or newer. No credentials required.</p>
+          <a href={`${docs}quickstart.html`} className="node-text-link">
+            Setup instructions
           </a>
-          <Link to="/app" className="node-text-link">
-            Try the simulator
-          </Link>
         </div>
-        <p className="project-note">
-          An engineering project by Ekansh Chawla & Asfand Khan.
-          <br />
-          Local simulation and a ROS 2 bridge. Hardware validation is still ahead.
-        </p>
+        <pre>
+          <code>{`git clone https://github.com/Ekanshthegreat/NodeAI-rework.git
+cd NodeAI-rework
+npm ci
+npm run dev`}</code>
+        </pre>
       </section>
       <footer className="node-footer">
         <Link to="/" className="node-brand">
           nodeai.
         </Link>
-        <span>Open source · MIT</span>
+        <span>Ekansh Chawla & Asfand Khan · MIT</span>
         <a href="https://github.com/Ekanshthegreat/NodeAI-rework">Source code</a>
         <a href={docs}>Documentation</a>
       </footer>

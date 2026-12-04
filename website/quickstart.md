@@ -1,4 +1,4 @@
-# Your first mission.
+# Run the simulator locally
 
 You need Node.js 22.12 or newer. No API keys or robot hardware are required for the local simulator.
 
