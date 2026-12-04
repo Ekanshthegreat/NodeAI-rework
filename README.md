@@ -100,8 +100,8 @@ under `src/adapters/` are outside the supported simulator/ROS paths.
 
 ## Website and handbook
 
-The homepage lives in `src/pages/LoginPage.tsx`. Its isometric map and 3D
-playground use the same local fleet state. The handbook is built from the guides
+The homepage in `src/pages/LoginPage.tsx` links to the simulator and documentation.
+The simulator remains at `/app`. The documentation is built from the guides
 in `docs/` and the introduction in `website/`:
 
 ```sh
