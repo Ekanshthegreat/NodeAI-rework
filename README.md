@@ -101,7 +101,8 @@ under `src/adapters/` are outside the supported simulator/ROS paths.
 ## Website and handbook
 
 The homepage in `src/pages/LoginPage.tsx` links to the simulator and documentation.
-The simulator remains at `/app`. The documentation is built from the guides
+The cover uses demo-site geometry and a route from the local planner; its motion
+is an illustration. The simulator remains at `/app`. Documentation is built from the guides
 in `docs/` and the introduction in `website/`:
 
 ```sh
