@@ -1,0 +1,17 @@
+[build]
+  command = "npm run build && python3 -m pip install -r website/requirements.txt && python3 scripts/build_docs.py --out dist/docs"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+  PYTHON_VERSION = "3.12"
+
+[[redirects]]
+  from = "/docs"
+  to = "/docs/"
+  status = 301
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

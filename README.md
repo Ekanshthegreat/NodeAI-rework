@@ -4,7 +4,7 @@
 
 A robot mission console with a browser simulator and a ROS 2 Jazzy / Nav2 bridge.
 
-[Browser demo](https://ekanshthegreat.github.io/NodeAI-rework/) ·
+[Website](https://ekanshthegreat.github.io/NodeAI-rework/) · [Handbook](https://ekanshthegreat.github.io/NodeAI-rework/docs/) ·
 [Architecture](docs/ARCHITECTURE.md) · [ROS setup](docs/ROS2.md) ·
 [Persistent missions](docs/MISSIONS.md) · [Operations](docs/OPERATIONS.md) · [Demo guide](docs/DEMO.md)
 
@@ -97,3 +97,19 @@ not restore action clients or resume goals after a restart. Older vendor adapter
 under `src/adapters/` are outside the supported simulator/ROS paths.
 
 [MIT license](LICENSE) · [Changes](CHANGELOG.md)
+
+## Website and handbook
+
+The homepage lives in `src/pages/LoginPage.tsx`. Its isometric map and 3D
+playground use the same local fleet state. The handbook is built from the guides
+in `docs/` and the introduction in `website/`:
+
+```sh
+python3 -m pip install -r website/requirements.txt
+npm run build
+python3 scripts/build_docs.py --out dist/docs
+python3 scripts/check_site.py dist
+```
+
+GitHub Pages builds the site after CI passes. `netlify.toml` provides the root-domain
+build with normal browser routes; Pages uses hash routes under its project path.

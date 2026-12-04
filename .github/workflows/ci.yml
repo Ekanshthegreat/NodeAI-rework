@@ -30,6 +30,11 @@ jobs:
       - run: npm run lint
       - run: npm run test:run
       - run: npm run build
+      - name: Build and check the handbook
+        run: |
+          python3 -m pip install -r website/requirements.txt
+          python3 scripts/build_docs.py --out dist/docs
+          python3 scripts/check_site.py dist
 
   ros:
     runs-on: ubuntu-latest

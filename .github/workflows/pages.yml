@@ -26,6 +26,13 @@ jobs:
       - run: npm run build -- --base=/NodeAI-rework/
         env:
           VITE_ROUTER: hash
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build engineering handbook
+        run: |
+          python3 -m pip install -r website/requirements.txt
+          python3 scripts/build_docs.py --out dist/docs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
