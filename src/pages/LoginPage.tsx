@@ -23,10 +23,30 @@ function preview(scenario: Scenario): FleetState {
 }
 export default function LoginPage() {
   const [scenario, setScenario] = useState<Scenario>('Delivery');
+  const [sceneReady, setSceneReady] = useState(false);
   const [fleet, setFleet] = useState(() => preview('Delivery'));
   const [paused, setPaused] = useState(
     () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   );
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) {
+      setSceneReady(true);
+      return;
+    }
+    const target = document.querySelector('.live-workspace');
+    if (!target) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setSceneReady(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '200px' }
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     if (paused) return;
     const timer = window.setInterval(() => {
@@ -152,12 +172,21 @@ export default function LoginPage() {
               </button>
             </div>
           </div>
-          <FleetScene
-            site={fleet.site}
-            robots={fleet.robots}
-            missions={fleet.missions}
-            controls={false}
-          />
+          {sceneReady ? (
+            <FleetScene
+              site={fleet.site}
+              robots={fleet.robots}
+              missions={fleet.missions}
+              controls={false}
+            />
+          ) : (
+            <div
+              className="playground-placeholder"
+              aria-label="Fleet playground loading on approach"
+            >
+              <span>3D mission view</span>
+            </div>
+          )}
           <div className="live-status">
             <div>
               {fleet.robots.map((robot) => (

@@ -773,3 +773,19 @@
     font-size: 10px;
   }
 }
+
+.playground-placeholder {
+  height: 530px;
+  display: grid;
+  place-items: center;
+  background: #e9edee;
+  color: #718078;
+  font:
+    12px ui-monospace,
+    monospace;
+}
+@media (max-width: 680px) {
+  .playground-placeholder {
+    height: 370px;
+  }
+}
