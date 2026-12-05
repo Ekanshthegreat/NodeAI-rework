@@ -228,3 +228,21 @@
     gap: 22px;
   }
 }
+
+.node-cover {
+  background: radial-gradient(ellipse at 78% 20%, #fafbf5, #eef2e6 68%, #e7eddf);
+}
+@media (min-width: 651px) {
+  .site-plan > svg {
+    transform-origin: 72% 50%;
+    transform: perspective(1500px) rotateX(calc(12deg + var(--depth-x, 0deg)))
+      rotateY(calc(-8deg + var(--depth-y, 0deg))) rotateZ(-5deg);
+    transition: transform 0.35s ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-plan > svg {
+    transform: none;
+    transition: none;
+  }
+}

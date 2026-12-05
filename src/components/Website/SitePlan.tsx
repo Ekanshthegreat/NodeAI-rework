@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createDemoState, submitMissions } from '../../simulation/engine';
 import { HOSPITAL_ANCHORS } from '../../lib/anchors';
+import usePointerDepth from './usePointerDepth';
 
 const fleet = submitMissions(createDemoState(0), ['Inspect Ward B']);
 const project = (x: number, y: number) => [810 + x * 30, 410 - y * 27];
@@ -15,6 +16,7 @@ export default function SitePlan() {
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
   const drawing = useRef<SVGSVGElement>(null);
+  usePointerDepth(drawing);
   useEffect(() => {
     if (paused) drawing.current?.pauseAnimations();
     else drawing.current?.unpauseAnimations();
@@ -28,6 +30,22 @@ export default function SitePlan() {
         aria-label="Hospital Alpha plan with a clearance-checked route from AGV-001 to Ward B"
       >
         <defs>
+          <filter id="paper-shadow" x="-20%" y="-20%" width="150%" height="150%">
+            <feDropShadow
+              dx="3"
+              dy="14"
+              stdDeviation="12"
+              floodColor="#35432a"
+              floodOpacity=".12"
+            />
+          </filter>
+          <filter id="block-shadow" x="-50%" y="-50%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="4" />
+          </filter>
+          <linearGradient id="block-top" x2="1" y2="1">
+            <stop stopColor="#fafbf5" />
+            <stop offset="1" stopColor="#dce4d1" />
+          </linearGradient>
           <pattern
             id="plan-grid"
             width="30"
@@ -48,7 +66,10 @@ export default function SitePlan() {
             <path d="M0 0V7" stroke="#a6aaa0" strokeWidth="1" />
           </pattern>
         </defs>
-        <rect x="480" y="113" width="660" height="594" fill="url(#plan-grid)" stroke="#c0c4b9" />
+        <rect x="480" y="113" width="660" height="594" fill="#e9eedf" filter="url(#paper-shadow)" />
+        <path d="M480 707H1140V715H480Z" fill="#d5ddca" />
+        <rect x="480" y="113" width="660" height="594" fill="#f2f5eb" stroke="#b8c3ac" />
+        <rect x="480" y="113" width="660" height="594" fill="url(#plan-grid)" />
         {[-10, -5, 0, 5, 10].map((value) => (
           <g key={value} fill="#8a9187" fontFamily="monospace" fontSize="10">
             <text x={project(value, 0)[0]} y="101" textAnchor="middle">
@@ -74,15 +95,35 @@ export default function SitePlan() {
           const [x, y] = project(rect.x, rect.y + rect.h);
           return (
             <g key={id}>
-              <rect x={x + 5} y={y + 5} width={rect.w * 30} height={rect.h * 27} fill="#dce0d4" />
               <rect
-                x={x}
-                y={y}
+                x={x + 7}
+                y={y + 8}
                 width={rect.w * 30}
                 height={rect.h * 27}
-                fill="#e8ebe1"
-                stroke="#66725d"
-                strokeWidth="1.5"
+                fill="#46563b"
+                opacity=".15"
+                filter="url(#block-shadow)"
+              />
+              <path
+                d={`M${x} ${y + rect.h * 27}h${rect.w * 30}l-6 -14h-${rect.w * 30}Z`}
+                fill="#b9c8a8"
+                stroke="#8e9e7c"
+                strokeWidth=".6"
+              />
+              <path
+                d={`M${x + rect.w * 30} ${y}v${rect.h * 27}l-6 -14v-${rect.h * 27}Z`}
+                fill="#a0b28b"
+                stroke="#8e9e7c"
+                strokeWidth=".6"
+              />
+              <rect
+                x={x - 6}
+                y={y - 14}
+                width={rect.w * 30}
+                height={rect.h * 27}
+                fill="url(#block-top)"
+                stroke="#849574"
+                strokeWidth=".9"
               />
             </g>
           );
