@@ -112,11 +112,8 @@ python3 scripts/build_docs.py --out dist/docs
 python3 scripts/check_site.py dist
 ```
 
-GitHub Pages builds the site after CI passes. `netlify.toml` provides the root-domain
-build with normal browser routes; Pages uses hash routes under its project path.
-
-`nodeai.vip` uses the existing Bolt project as a deployment adapter.
-`website/bolt-build.mjs` downloads the successful Pages build, verifies every
-file against `site-files.json`, and converts project-relative asset URLs for the
-root domain. Source links are preserved. A failed transfer keeps the previous
-build intact. Publishing an update in Bolt pulls the latest successful build.
+GitHub Actions builds and publishes the site directly to GitHub Pages after CI
+passes. Hash routes support simulator refreshes; documentation uses ordinary HTML.
+The Pages configuration supplies the asset base path for either the project URL
+or a custom domain. To connect `nodeai.vip`, set the domain in Pages and point its
+DNS at GitHub Pages. No Bolt build or publishing step is required.

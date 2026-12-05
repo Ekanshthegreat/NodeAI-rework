@@ -23,7 +23,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run build -- --base=/NodeAI-rework/
+      - uses: actions/configure-pages@v5
+        id: pages
+      - run: npm run build -- --base='${{ steps.pages.outputs.base_path }}/'
         env:
           VITE_ROUTER: hash
       - uses: actions/setup-python@v5
@@ -33,8 +35,6 @@ jobs:
         run: |
           python3 -m pip install -r website/requirements.txt
           python3 scripts/build_docs.py --out dist/docs
-          python3 scripts/site_manifest.py dist
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -35,8 +35,6 @@ jobs:
           python3 -m pip install -r website/requirements.txt
           python3 scripts/build_docs.py --out dist/docs
           python3 scripts/check_site.py dist
-      - name: Check the domain deployment adapter
-        run: python3 -m unittest discover -s website -p test_bolt_build.py
 
   ros:
     runs-on: ubuntu-latest
