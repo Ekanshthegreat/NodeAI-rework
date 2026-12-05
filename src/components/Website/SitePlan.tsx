@@ -59,7 +59,7 @@ export default function SitePlan() {
             </text>
           </g>
         ))}
-        <path d="M465 113h-13v594h13M480 722v13h660v-13" stroke="#b0b6a8" fill="none" />
+        <path d="M465 113h-13v594h13M510 722v13h600v-13" stroke="#b0b6a8" fill="none" />
         <text
           x="810"
           y="753"
@@ -120,9 +120,21 @@ export default function SitePlan() {
             </g>
           );
         })}
-        <circle r="6" fill="#bd542f">
-          <animateMotion dur="18s" repeatCount="indefinite" path={routePath} />
-        </circle>
+        <g className="route-robot">
+          <title>AGV-001 following the planned route</title>
+          <ellipse
+            rx="19.5"
+            ry="17.55"
+            fill="#bd542f"
+            fillOpacity=".035"
+            stroke="#bd542f"
+            strokeOpacity=".22"
+            strokeWidth=".7"
+          />
+          <rect x="-7" y="-5" width="14" height="10" rx="2" fill="#bd542f" />
+          <path d="M3-3V3" stroke="#f0f2e9" strokeWidth="1.5" />
+          <animateMotion dur="18s" repeatCount="indefinite" path={routePath} rotate="auto" />
+        </g>
         <circle
           cx={first[0]}
           cy={first[1]}
@@ -134,7 +146,7 @@ export default function SitePlan() {
       </svg>
       <div className="plan-caption">
         <span>HOSPITAL ALPHA / PLANNED ROUTE</span>
-        <button type="button" onClick={() => setPaused(!paused)}>
+        <button type="button" aria-pressed={paused} onClick={() => setPaused(!paused)}>
           {paused ? 'Play route' : 'Pause route'}
         </button>
       </div>

@@ -33,6 +33,7 @@ jobs:
         run: |
           python3 -m pip install -r website/requirements.txt
           python3 scripts/build_docs.py --out dist/docs
+          python3 scripts/site_manifest.py dist
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
