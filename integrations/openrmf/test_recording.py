@@ -45,7 +45,11 @@ class OfficeRecording(unittest.TestCase):
             start("gazebo-view", ["gz", "sim", "--force-version", "8", "-g", "--gui-config", "tilted.config"])
             rviz = Path(get_package_share_directory("rmf_demos")) / "include/office/office.rviz"
             settings = yaml.safe_load(rviz.read_text())
-            settings.setdefault("WindowGeometry", {}).update({"Width": 1280, "Height": 720, "X": 0, "Y": 0})
+            # Upstream saves a multi-monitor desktop position and dock byte array.
+            # Reset it for the virtual display instead of restoring off-screen geometry.
+            settings["Window Geometry"] = {"Width": 1280, "Height": 720, "X": 0, "Y": 0,
+                                           "Hide Left Dock": True, "Hide Right Dock": True}
+            settings["Visualization Manager"]["Views"]["Current"]["Scale"] = 36
             rviz_config = output / "office.rviz"
             rviz_config.write_text(yaml.safe_dump(settings))
             start("rviz-view", ["rviz2", "-d", str(rviz_config), "--ros-args", "-p", "use_sim_time:=true"], ":100")
@@ -55,15 +59,19 @@ class OfficeRecording(unittest.TestCase):
             # Check the scene region, excluding toolbars, before starting the task.
             deadline = time.monotonic() + 120
             while time.monotonic() < deadline:
-                subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-video_size", "1280x720",
-                                "-i", ":99", "-frames:v", "1", str(output / "scene-ready.png")], check=True, timeout=10)
-                with Image.open(output / "scene-ready.png") as frame:
-                    variation = ImageStat.Stat(frame.convert("RGB").crop((160, 180, 1120, 620))).stddev
-                if max(variation) > 18:
+                ready = []
+                for name, display_number, threshold in (("scene", 99, 18), ("rviz", 100, 8)):
+                    screenshot = output / (name + "-ready.png")
+                    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-video_size", "1280x720",
+                                    "-i", f":{display_number}", "-frames:v", "1", str(screenshot)], check=True, timeout=10)
+                    with Image.open(screenshot) as frame:
+                        variation = ImageStat.Stat(frame.convert("RGB").crop((160, 180, 1120, 620))).stddev
+                    ready.append(max(variation) > threshold)
+                if all(ready):
                     break
                 time.sleep(2)
             else:
-                self.fail("Gazebo scene stayed blank; inspect scene-ready.png and gazebo-view.log")
+                self.fail("A view stayed blank; inspect scene-ready.png, rviz-ready.png and viewer logs")
             time.sleep(12)
             recording_start = time.monotonic()
             for name, display_number in (("office", 99), ("rviz", 100)):
