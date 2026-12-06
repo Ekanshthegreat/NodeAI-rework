@@ -47,11 +47,25 @@ class OfficeRecording(unittest.TestCase):
             settings = yaml.safe_load(rviz.read_text())
             # Upstream saves a multi-monitor desktop position and dock byte array.
             # Reset it for the virtual display instead of restoring off-screen geometry.
-            settings["Window Geometry"] = {"Width": 1280, "Height": 720, "X": 0, "Y": 0,
-                                           "Hide Left Dock": True, "Hide Right Dock": True}
-            settings["Visualization Manager"]["Views"]["Current"]["Scale"] = 36
+            visualization = settings["Visualization Manager"]
+            visualization["Views"]["Current"] = {
+                "Class": "rviz_default_plugins/Orbit", "Name": "Office overview",
+                "Distance": 32, "Pitch": 1.5706, "Yaw": 4.7124,
+                "Focal Point": {"X": 14.2, "Y": -7.1, "Z": 0},
+                "Target Frame": "<Fixed Frame>", "Near Clip Distance": 0.01,
+            }
+            # Keep upstream map/traffic displays, but discard the saved desktop panels.
+            settings = {"Panels": [], "Visualization Manager": visualization,
+                        "Preferences": {"PromptSaveOnExit": False},
+                        "Window Geometry": {"Width": 1280, "Height": 720, "X": 0, "Y": 0}}
             rviz_config = output / "office.rviz"
             rviz_config.write_text(yaml.safe_dump(settings))
+            # This demo's map coordinates are the simulator's world coordinates.
+            # Give RViz an explicit TF root even when no Nav2 TF tree is running.
+            start("map-frame", ["ros2", "run", "tf2_ros", "static_transform_publisher",
+                                "--x", "0", "--y", "0", "--z", "0",
+                                "--yaw", "0", "--pitch", "0", "--roll", "0",
+                                "--frame-id", "world", "--child-frame-id", "map"])
             start("rviz-view", ["rviz2", "-d", str(rviz_config), "--ros-args", "-p", "use_sim_time:=true"], ":100")
             start("rosbag", ["ros2", "bag", "record", "-o", str(output / "rosbag"),
                              "/clock", "/fleet_states", "/task_api_requests", "/task_api_responses"])
