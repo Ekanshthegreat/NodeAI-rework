@@ -3,7 +3,7 @@ FROM ghcr.io/open-rmf/rmf/rmf_demos@sha256:2691e3e467d6e5c37438178db607c9404d210
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
     xvfb x11-utils ffmpeg libgl1-mesa-dri libglx-mesa0 \
-    python3-pytest python3-yaml python3-venv ca-certificates \
+    python3-pytest python3-yaml python3-pil python3-venv ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 # The Python worker client supports Artefacts' internal batch authentication.
 # The 1.0.0 standalone CLI can upload jobs but fails when registering inside a worker.

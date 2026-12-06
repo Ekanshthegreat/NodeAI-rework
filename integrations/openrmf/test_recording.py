@@ -12,36 +12,69 @@ from pathlib import Path
 class OfficeRecording(unittest.TestCase):
     def test_patrol_and_record(self):
         from office_client import run
+        import yaml
+        from PIL import Image, ImageStat
+        from ament_index_python.packages import get_package_share_directory
         output = Path("output")
         output.mkdir(exist_ok=True)
         processes, handles = [], []
 
-        def start(name, command):
+        def start(name, command, display=":99"):
             handle = (output / (name + ".log")).open("w")
             handles.append(handle)
-            process = subprocess.Popen(command, stdout=handle, stderr=subprocess.STDOUT, start_new_session=True)
+            environment = {**os.environ, "DISPLAY": display}
+            process = subprocess.Popen(command, stdout=handle, stderr=subprocess.STDOUT,
+                                       env=environment, start_new_session=True)
             processes.append(process)
             return process
 
         try:
-            display = start("display", ["Xvfb", ":99", "-screen", "0", "1280x720x24", "-nolisten", "tcp"])
-            for _ in range(100):
-                if display.poll() is not None:
-                    self.fail("Virtual display failed; see display.log")
-                if subprocess.run(["xdpyinfo", "-display", ":99"], stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.DEVNULL).returncode == 0:
-                    break
-                time.sleep(0.1)
-            else:
-                self.fail("Virtual display did not become ready")
-            start("office", ["ros2", "launch", "rmf_demos_gz", "office.launch.xml", "headless:=false"])
+            for number in (99, 100):
+                display = start(f"display-{number}", ["Xvfb", f":{number}", "-screen", "0",
+                                                     "1280x720x24", "-nolisten", "tcp"])
+                for _ in range(100):
+                    if display.poll() is not None:
+                        self.fail(f"Virtual display {number} failed")
+                    if subprocess.run(["xdpyinfo", "-display", f":{number}"], stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL).returncode == 0:
+                        break
+                    time.sleep(0.1)
+                else:
+                    self.fail(f"Virtual display {number} did not become ready")
+            start("office", ["ros2", "launch", "rmf_demos_gz", "office.launch.xml", "headless:=true"])
+            start("gazebo-view", ["gz", "sim", "--force-version", "8", "-g", "--gui-config", "tilted.config"])
+            rviz = Path(get_package_share_directory("rmf_demos")) / "include/office/office.rviz"
+            settings = yaml.safe_load(rviz.read_text())
+            settings.setdefault("WindowGeometry", {}).update({"Width": 1280, "Height": 720, "X": 0, "Y": 0})
+            rviz_config = output / "office.rviz"
+            rviz_config.write_text(yaml.safe_dump(settings))
+            start("rviz-view", ["rviz2", "-d", str(rviz_config), "--ros-args", "-p", "use_sim_time:=true"], ":100")
             start("rosbag", ["ros2", "bag", "record", "-o", str(output / "rosbag"),
                              "/clock", "/fleet_states", "/task_api_requests", "/task_api_responses"])
-            start("video", ["ffmpeg", "-y", "-f", "x11grab", "-video_size", "1280x720", "-framerate", "15",
-                            "-i", ":99", "-t", "360", "-c:v", "libx264", "-preset", "ultrafast",
-                            "-crf", "23", "-pix_fmt", "yuv420p", str(output / "office.mp4")])
+            # A connected ROS graph can precede mesh loading by tens of seconds.
+            # Check the scene region, excluding toolbars, before starting the task.
+            deadline = time.monotonic() + 120
+            while time.monotonic() < deadline:
+                subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-video_size", "1280x720",
+                                "-i", ":99", "-frames:v", "1", str(output / "scene-ready.png")], check=True, timeout=10)
+                with Image.open(output / "scene-ready.png") as frame:
+                    variation = ImageStat.Stat(frame.convert("RGB").crop((160, 180, 1120, 620))).stddev
+                if max(variation) > 18:
+                    break
+                time.sleep(2)
+            else:
+                self.fail("Gazebo scene stayed blank; inspect scene-ready.png and gazebo-view.log")
+            time.sleep(12)
+            recording_start = time.monotonic()
+            for name, display_number in (("office", 99), ("rviz", 100)):
+                start(name + "-video", ["ffmpeg", "-y", "-f", "x11grab", "-video_size", "1280x720", "-framerate", "15",
+                                       "-i", f":{display_number}", "-t", "300", "-c:v", "libx264", "-preset", "ultrafast",
+                                       "-crf", "23", "-pix_fmt", "yuv420p", str(output / (name + ".mp4"))])
+            (output / "recording.json").write_text(json.dumps({"wall_start": recording_start,
+                     "gazebo_camera_pose": [4, -20, 19, 0, 0.85, 1.0], "views": ["office.mp4", "rviz.mp4"]}, indent=2))
             result = run(output)
             self.assertEqual(result["result"], "arrival_verified")
+            time.sleep(5)
         finally:
             # Stop the recorder first so MP4 metadata is finalized before display teardown.
             for process in reversed(processes):
@@ -56,7 +89,8 @@ class OfficeRecording(unittest.TestCase):
                         pass
             for handle in handles:
                 handle.close()
-        probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                                "-of", "json", str(output / "office.mp4")],
-                               capture_output=True, text=True, check=True)
-        self.assertGreater(float(json.loads(probe.stdout)["format"]["duration"]), 1)
+        for name in ("office", "rviz"):
+            probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                    "-of", "json", str(output / (name + ".mp4"))],
+                                   capture_output=True, text=True, check=True)
+            self.assertGreater(float(json.loads(probe.stdout)["format"]["duration"]), 1)
