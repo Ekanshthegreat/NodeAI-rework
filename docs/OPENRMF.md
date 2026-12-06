@@ -1,6 +1,6 @@
 # OpenRMF simulation demo
 
-Status: integration target; no NodeAI-controlled OpenRMF run has been recorded yet.
+Status: a cloud recording job is prepared; its simulator run is not yet validated.
 
 ## Start with the hosted example
 
@@ -9,10 +9,15 @@ provides Gazebo recordings, ROS bags and navigation test results. The
 [hosted project](https://app.artefacts.com/artefacts-demos/open-rmf-demo/)
 requires sign-in. It is an upstream reference, not a recording of NodeAI.
 
-For our own runs, Artefacts documents cloud execution of packaged tests.
-First inspect the example's available source, runtime and export options after
-sign-in. Access to a results dashboard does not establish access to a live robot
-control endpoint. Do not assume the hosted example exposes one.
+The signed-in example currently grants viewer access. The inspected runs expose
+metrics and logs, but no downloadable video or ROS bag. Our own free workspace is
+[NodeAI on Artefacts](https://app.artefacts.com/nodeai-ekansh/nodeai-openrmf).
+
+The [recording job](../integrations/openrmf/README.md) pins an official Jazzy demo
+image and sends a patrol request through ROS task API topics. It records accepted
+task IDs, robot positions, a ROS bag and the virtual display. Its protocol tests
+run in CI; rendering and simulator compatibility still need a cloud run.
+This tests the new task client, not the browser RMF adapter.
 
 ## Connect NodeAI
 

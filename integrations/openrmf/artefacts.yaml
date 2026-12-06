@@ -1,0 +1,19 @@
+version: 0.1.0
+project: nodeai-ekansh/nodeai-openrmf
+jobs:
+  office_recording:
+    type: test
+    timeout: 8
+    package:
+      docker:
+        build:
+          dockerfile: ./Dockerfile
+    runtime:
+      framework: ros2:jazzy
+      simulator: gazebo:harmonic
+    scenarios:
+      defaults:
+        output_dirs: [output]
+      settings:
+        - name: nodeai_patrol
+          run: NODEAI_OPENRMF_RUN=1 python3 -m pytest -q test_recording.py --junitxml=output/tests_junit.xml
