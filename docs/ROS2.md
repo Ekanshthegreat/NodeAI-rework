@@ -287,3 +287,8 @@ the route editor on connection. Disconnect clears all command availability.
 Offline imports also enforce the live 64 KiB UTF-8 limit on each embedded
 message, before unknown fields are stripped. The whole file remains limited to
 2 MiB. This checks protocol compatibility, not the authenticity of a record.
+
+## OpenRMF simulation
+
+For the hosted office example and the separate fleet-level integration target,
+see [OpenRMF demo](OPENRMF.md).
