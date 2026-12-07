@@ -38,3 +38,15 @@ or main-branch merge is part of this increment.
   `services/mission_api/tests/test_api.py`, `docs/MISSIONS.md`, this log.
 - This improves recorded state consistency, not physical fencing or automatic
   recovery. Those remain explicit follow-up work.
+
+### Follow-up — claim response loss and stale readiness
+
+- Added failure tests for a claim that commits before its HTTP reply is lost,
+  and a robot-readiness snapshot that expires during the claim request.
+- The first worker sends nothing; a replacement worker also sends nothing after
+  lease expiry, even with a fresh idle bridge snapshot. The ledger retains one
+  dispatch followed by `unknown`; the queued mission is not automatically retried.
+- Full PostgreSQL API/worker suite: 18 passed, existing TestClient warning only.
+- Changed: `services/mission_api/tests/test_worker.py`, this log and learning guide.
+- Scope: verifies the conservative database/worker boundary with a controlled
+  bridge fixture. It does not prove durable fencing or physical robot restart safety.

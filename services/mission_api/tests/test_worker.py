@@ -75,3 +75,58 @@ def test_regular_robot_telemetry_does_not_starve_worker_lease_renewal(client, op
     assert result['state'] == 'succeeded'
     assert len(renewed) >= 2
     assert len(bridge.sent) == 1
+
+
+def test_expired_readiness_after_claim_sends_nothing(client, operator, worker, monkeypatch):
+    submit(client, operator)
+    now = [0.0]
+    bridge = Bridge()
+    original_post = client.post
+    def post(url, **kwargs):
+        response = original_post(url, **kwargs)
+        if url == '/worker/claim': now[0] += 3
+        return response
+    monkeypatch.setattr(client, 'post', post)
+
+    result = run_once(client, 'worker-test-token', 'worker1', 'ws://fixture',
+                      socket_factory=lambda *a, **kw: bridge, clock=lambda: now[0])
+    assert result['state'] == 'unknown'
+    assert bridge.sent == []
+    assert claim(client, worker, 'replacement').status_code == 204
+
+
+def test_lost_claim_reply_does_not_allow_restart_to_redispatch(client, app, operator, worker, monkeypatch):
+    import uuid
+    from datetime import datetime, timedelta, timezone
+    import httpx
+    from sqlalchemy import update
+    from nodeai_missions.models import Mission
+
+    mission = submit(client, operator).json()
+    original_post = client.post
+    def lose_reply(url, **kwargs):
+        response = original_post(url, **kwargs)
+        if url == '/worker/claim' and response.status_code == 200:
+            raise httpx.ReadTimeout('Claim committed, but reply was lost')
+        return response
+    bridge = Bridge()
+    with monkeypatch.context() as patch:
+        patch.setattr(client, 'post', lose_reply)
+        with pytest.raises(httpx.ReadTimeout):
+            run_once(client, 'worker-test-token', 'worker1', 'ws://fixture',
+                     socket_factory=lambda *a, **kw: bridge)
+    assert bridge.sent == []
+    current = client.get(f"/missions/{mission['id']}", headers=operator).json()
+    assert current['state'] == 'dispatching'
+
+    with app.state.store.engine.begin() as connection:
+        connection.execute(update(Mission).where(Mission.id == uuid.UUID(mission['id']))
+            .values(lease_until=datetime.now(timezone.utc) - timedelta(seconds=1)))
+    restarted_bridge = Bridge()  # A fresh idle snapshot is not proof of a safe retry.
+    result = run_once(client, 'worker-test-token', 'replacement', 'ws://fixture',
+                      socket_factory=lambda *a, **kw: restarted_bridge)
+    assert result is None
+    assert restarted_bridge.sent == []
+    assert claim(client, worker, 'third-worker').status_code == 204
+    events = client.get(f"/missions/{mission['id']}/events", headers=operator).json()
+    assert [event['state'] for event in events] == ['queued', 'dispatching', 'unknown']

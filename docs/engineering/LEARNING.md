@@ -80,3 +80,17 @@ The baseline times Store calls against PostgreSQL. Claim p99 is a percentile of
 200 serial samples after warmup, not a fleet-scale guarantee. Before choosing a
 new queue or scheduler, measure contention, queue length and full-path latency
 under a defined workload; distinguish client CPU from database CPU.
+
+## Failure window: a reply is not the transaction
+
+A claim can commit in PostgreSQL and lose its HTTP response on the way back.
+The worker then lacks its dispatch token. Retrying navigation would guess at
+ownership; instead it exits without sending. A replacement claim observes the
+expired assignment as `unknown` and leaves the robot reserved for reconciliation.
+The new test drops the reply **after** the real claim endpoint commits, then
+restarts the worker against the same database and a fresh idle bridge fixture.
+
+The other test advances the worker clock by three seconds during claim. It
+checks that stale readiness prevents sending a command. Together these exercise
+failure windows across an HTTP transaction, not merely mocked return values.
+They intentionally sacrifice automatic progress when evidence is uncertain.
