@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import SitePlan from '../components/Website/SitePlan';
 import '../components/Website/website.css';
+import '../components/Website/recording.css';
 
 export default function LoginPage() {
   return (
@@ -30,6 +31,9 @@ export default function LoginPage() {
           </Link>
           <a href={`${import.meta.env.BASE_URL}docs/`}>Documentation</a>
         </nav>
+        <Link to="/recording" className="node-film-link">
+          Gazebo / RViz recording ↗
+        </Link>
       </section>
       <footer className="node-colophon">
         <span>TypeScript / React / ROS 2</span>

@@ -1,0 +1,82 @@
+{
+  "source_job": "https://app.artefacts.com/nodeai-ekansh/nodeai-openrmf/job/3ef688f0-4dba-4cc0-ba44-3ae5c16874ab",
+  "source_commit": "414c8f3b60c14e188c1db57187aefb89653e0505",
+  "controller": "https://github.com/Ekanshthegreat/NodeAI-rework/blob/414c8f3b60c14e188c1db57187aefb89653e0505/integrations/openrmf/office_client.py",
+  "simulation": "Open-RMF office world / ROS 2 Jazzy / Gazebo Harmonic",
+  "upstream": "https://github.com/open-rmf/rmf_demos",
+  "base_image": "ghcr.io/open-rmf/rmf/rmf_demos@sha256:2691e3e467d6e5c37438178db607c9404d2104dad45e61de7d8562b8b9cefc45",
+  "request": {
+    "request_id": "nodeai_7767b3d6-76f7-42c6-8a2a-cfcc769f726f",
+    "type": "robot_task_request",
+    "fleet": "tinyRobot",
+    "robot": "tinyRobot1",
+    "request": {
+      "category": "patrol",
+      "requester": "nodeai",
+      "unix_millis_request_time": 22330,
+      "unix_millis_earliest_start_time": 22330,
+      "description": {
+        "places": [
+          "lounge"
+        ],
+        "rounds": 1
+      }
+    }
+  },
+  "response": {
+    "state": {
+      "assigned_to": {
+        "group": "tinyRobot",
+        "name": "tinyRobot1"
+      },
+      "booking": {
+        "id": "nodeai_7767b3d6-76f7-42c6-8a2a-cfcc769f726f",
+        "requester": "nodeai",
+        "unix_millis_earliest_start_time": 22330,
+        "unix_millis_request_time": 22330
+      },
+      "detail": {
+        "places": [
+          "lounge"
+        ],
+        "rounds": 1
+      },
+      "dispatch": {
+        "status": "queued"
+      },
+      "status": "queued"
+    },
+    "success": true
+  },
+  "result": {
+    "request_id": "nodeai_7767b3d6-76f7-42c6-8a2a-cfcc769f726f",
+    "task_id": "nodeai_7767b3d6-76f7-42c6-8a2a-cfcc769f726f",
+    "robot": "tinyRobot1",
+    "fleet": "tinyRobot",
+    "place": "lounge",
+    "result": "arrival_verified",
+    "distance_to_goal_m": 0.2510398102814902
+  },
+  "simulation_elapsed_seconds": 32.57,
+  "measured_path_metres": 11.6,
+  "video_processing": "H.264 re-encoding; original timing; posters taken at seven seconds",
+  "source_sha256": {
+    "request.json": "a312d68a195095bf64d73b93ace1d76da9fd2641bbd536280c664ec588c31839",
+    "response.json": "cff05c356d5993da02282825b6cf633fcbb385d6aa506290e3613089c827c129",
+    "result.json": "edb733087538d66a9e21a39456fdfb059f5375af1fc937edf590ce8450482927",
+    "recording.json": "5567185de9eba4c98e23e7246cbb924216e24fa995718be0c0f8a107011c481c",
+    "poses.jsonl": "73f0fe05a2eb3ae863eb2e2c90a0df6357ac796ed12eef3e8a6e413ef044deef",
+    "tests_junit.xml": "cfb038566cfafb737398c7bc58f71f4e8176e23380ff00e51de466a7804d2867",
+    "rosbag/metadata.yaml": "f0fa66ae6517f93922dac93e7f669a155ba8f962b3d21e41278d32c090ab598c",
+    "rosbag/rosbag_0.mcap": "47598f881a590a81b26d63804f038c52cc3bf3e6e24512e16f1724f0804a59a6",
+    "office.mp4": "de88ad95d033ccc8f33f7be7fc827335a03f4cab591c6011d5feb7782a3055a9",
+    "rviz.mp4": "d14841cd275714395056add7220c72c1754f6904c04279113896fa7e82e890b2"
+  },
+  "published_sha256": {
+    "office.mp4": "fda9f2d130df6c8c979f1411a600522ea75b76ef23a2f600045b082b839119d7",
+    "rviz.mp4": "195c7741e953876d318821e13df19cf31ca163424c6b25ad3177d789ba1bf912",
+    "office.jpg": "aa0e87ce0d5a4ade35ecfd14027cedada46fa915683760b4bbd5b53251334d4d",
+    "rviz.jpg": "b57dd9c6314a3b4318fa433d27aace289c5cc11c44b5651a042d209cdb03ef49",
+    "run-data.zip": "64bb60d5063b91d910c9687bfe40fe505d9d8b2f99d47b6b86e436234b9453b7"
+  }
+}

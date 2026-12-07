@@ -5,6 +5,7 @@ import DashboardPage from './pages/DashboardPage';
 import RosPage from './pages/RosPage';
 import ReplayPage from './pages/ReplayPage';
 import RosRecordsPage from './pages/RosRecordsPage';
+import RecordingPage from './pages/RecordingPage';
 import Layout from './components/Layout/Layout';
 
 // Hash routes support refreshes on static GitHub Pages without server rewrites.
@@ -15,6 +16,7 @@ export default function App() {
     <Router>
       <Routes>
         <Route path="/" element={<LoginPage />} />
+        <Route path="/recording" element={<RecordingPage />} />
         <Route path="/login" element={<Navigate to="/" replace />} />
         <Route
           path="/app"

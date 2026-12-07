@@ -4,7 +4,7 @@
 
 A robot mission console with a browser simulator and a ROS 2 Jazzy / Nav2 bridge.
 
-[Website](https://ekanshthegreat.github.io/NodeAI-rework/) · [Handbook](https://ekanshthegreat.github.io/NodeAI-rework/docs/) ·
+[Website](https://nodeai.vip/) · [Handbook](https://nodeai.vip/docs/) · [Gazebo / RViz recording](https://nodeai.vip/#/recording) ·
 [Architecture](docs/ARCHITECTURE.md) · [ROS setup](docs/ROS2.md) ·
 [Persistent missions](docs/MISSIONS.md) · [Operations](docs/OPERATIONS.md) · [Demo guide](docs/DEMO.md)
 

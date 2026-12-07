@@ -1,16 +1,16 @@
 # OpenRMF office recording
 
-Cloud-run candidate, not yet validated in Gazebo. This first step tests NodeAI's
-RMF task client, not the browser mission form or the Nav2 bridge.
+Cloud-validated task-client recording. [Watch both views](https://nodeai.vip/#/recording).
+Entry point: `office_client.py`; transport: the RMF ROS task API.
 
-The container starts the upstream office world, RViz and Gazebo on a virtual
-display. It sends one named-robot patrol request to `lounge`, correlates the RMF
+The container starts the upstream office world and captures Gazebo and RViz on
+separate virtual displays. A tilted camera shows the 3D building; RViz shows traffic. It sends one named-robot patrol request to `lounge`, correlates the RMF
 acceptance, checks robot motion and arrival, and saves video, a ROS bag and JSON
 evidence. Arrival is distinct from RMF's final task-completion event.
 
 The ROS/Gazebo container runs on Linux amd64 in Artefacts. The Mac only needs the
 Artefacts CLI; no local ROS installation or NVIDIA GPU is required for this path.
-Software rendering must still be checked in the first cloud run.
+Software rendering was checked in the validated cloud run.
 
 ```sh
 cd integrations/openrmf
@@ -22,9 +22,9 @@ artefacts run-remote office_recording
 The project is `nodeai-ekansh/nodeai-openrmf`. Only this directory is packaged.
 Generated output and local environment files are excluded. The job has an
 eight-minute timeout; it uses the account's cloud quota. Do not enable a schedule
-until the first run works and recording quality has been inspected.
+for a recording-only workflow; each manual run consumes quota.
 
-Inspect `output/office.mp4`, `result.json`, `request.json`, `response.json`,
+Inspect `output/office.mp4`, `rviz.mp4`, `result.json`, `request.json`, `response.json`,
 `poses.jsonl`, the ROS bag and process logs. A successful protocol unit test does
 not establish that the simulator, rendering or cloud packaging works.
 
