@@ -1,0 +1,26 @@
+# Engineering progress
+
+## December 7, 2026 — baseline and lease expiry
+
+Branch: `mission-recovery`; starting point `32009bf`. Today's scope is two
+reviewable commits: baseline/audit, then one transaction fix. No public deployment
+or main-branch merge is part of this increment.
+
+- Architecture: browser simulator, direct ROS bridge, persisted PostgreSQL mission
+  service/worker and separate RMF client. [Audit and ordered gaps](AUDIT.md).
+- Baseline: 125 browser, 34 bridge-only, 3 RMF protocol and 15 service tests passed.
+  Initial setup errors were corrected; see the audit for environment limitations.
+- Measurement: serial database lifecycle baseline saved with workload/runtime
+  details in `services/mission_api/benchmarks/results/initial-queue.json`.
+- Reproduced: late running report returns 409 but rolls back observed lease
+  expiry. Regression failed against the original store.
+- Files: audit, this log, [learning guide](LEARNING.md), standalone queue benchmark
+  and initial result; service fix/test tracked in the next commit.
+- Decisions: retain PostgreSQL as execution authority and RabbitMQ as advisory
+  wakeups; no Kafka, Kubernetes, gRPC or durable workflow engine added.
+- Debt: physical-side-effect fencing, restart recovery, UI/API contract, bounded
+  queue admission, contention measurements, legacy adapter cleanup.
+- Next: crash/delayed-send tests at the worker/bridge boundary, then one shared
+  versioned mission representation. Add infrastructure only for an observed need.
+- Needs attention later: deployment trust boundary and supported physical fleet
+  integration. Neither blocks this local increment.

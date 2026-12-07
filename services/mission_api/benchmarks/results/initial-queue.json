@@ -1,0 +1,44 @@
+{
+  "workload": "Serial submit/claim/running/succeeded through Store; one robot; no HTTP or ROS",
+  "samples": 200,
+  "warmup": 20,
+  "elapsed_seconds": 1.347,
+  "lifecycle_cycles_per_second": 148.52,
+  "latency_ms": {
+    "submit": {
+      "p50": 1.482,
+      "p95": 1.713,
+      "p99": 1.947
+    },
+    "claim": {
+      "p50": 2.212,
+      "p95": 2.481,
+      "p99": 3.089
+    },
+    "running": {
+      "p50": 1.377,
+      "p95": 1.594,
+      "p99": 2.121
+    },
+    "complete": {
+      "p50": 1.447,
+      "p95": 1.673,
+      "p99": 1.778
+    }
+  },
+  "client_cpu_seconds": 0.923,
+  "client_peak_rss_bytes": 63754240,
+  "runtime": {
+    "python": "3.12.16",
+    "system": "Linux",
+    "machine": "aarch64",
+    "visible_cpus": 8,
+    "postgresql": "16.15",
+    "sqlalchemy": "2.0.57",
+    "psycopg": "3.3.8"
+  },
+  "limits": "Single local Docker database; no contention, network fault or physical robot; RSS includes warmup/imports; server CPU and memory not measured",
+  "implementation_revision": "32009bf7f0b76ab3096cb172f02d57c4603d2a4b",
+  "environment": "Docker Desktop 28.4.0; aarch64 VM; 8 vCPUs; 8218316800 bytes VM RAM; client and PostgreSQL on same Docker network",
+  "recorded_date": "2026-12-07"
+}
