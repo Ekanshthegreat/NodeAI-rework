@@ -78,14 +78,6 @@
   outline: 2px solid #65735b;
   outline-offset: 5px;
 }
-.node-film-link {
-  pointer-events: auto;
-  margin-top: 24px;
-  font-size: 13px;
-  color: #65735b;
-  text-decoration-color: #a1ad96;
-  text-underline-offset: 5px;
-}
 @media (max-width: 650px) {
   .recording-page {
     padding: 24px 7%;

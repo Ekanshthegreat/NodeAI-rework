@@ -4,11 +4,22 @@
 
 A robot mission console with a browser simulator and a ROS 2 Jazzy / Nav2 bridge.
 
-[Website](https://nodeai.vip/) · [Handbook](https://nodeai.vip/docs/) · [Gazebo / RViz recording](https://nodeai.vip/#/recording) ·
-[Architecture](docs/ARCHITECTURE.md) · [ROS setup](docs/ROS2.md) ·
-[Persistent missions](docs/MISSIONS.md) · [Operations](docs/OPERATIONS.md) · [Demo guide](docs/DEMO.md)
+| Gazebo · angled view | RViz · map & traffic |
+| --- | --- |
+| [![Office patrol in Gazebo](public/demos/openrmf/office.jpg)](https://nodeai.vip/#/recording) | [![The same patrol in RViz](public/demos/openrmf/rviz.jpg)](https://nodeai.vip/#/recording) |
 
-![Mission control](docs/images/mission-control.png)
+**[Watch the 39-second run →](https://nodeai.vip/#/recording)**
+NodeAI’s Python task client submits a patrol to Open-RMF. The robot travels 11.6 m
+to the lounge; the arrival check measures 0.25 m from the goal. Both recordings
+come from the same ROS 2 Jazzy / Gazebo run, at original speed.
+[Request, response & result](public/demos/openrmf/evidence.json) ·
+[ROS bag & run data](https://nodeai.vip/demos/openrmf/run-data.zip) ·
+[Controller & reproduction notes](integrations/openrmf/README.md).
+Office world and robots: [Open-RMF](https://github.com/open-rmf/rmf_demos); hosted recording: Artefacts.
+
+[Website](https://nodeai.vip/) · [Handbook](https://nodeai.vip/docs/) ·
+[Architecture](docs/ARCHITECTURE.md) · [ROS setup](docs/ROS2.md) ·
+[Persistent missions](docs/MISSIONS.md) · [Operations](docs/OPERATIONS.md)
 
 ## Run the simulator
 
@@ -101,8 +112,8 @@ under `src/adapters/` are outside the supported simulator/ROS paths.
 ## Website and handbook
 
 The homepage in `src/pages/LoginPage.tsx` links to the simulator and documentation.
-The cover uses demo-site geometry and a route from the local planner; its motion
-is an illustration. The simulator remains at `/app`. Documentation is built from the guides
+The cover plays the recorded Open-RMF patrol, with links to both camera views
+and the task evidence. The simulator remains at `/app`. Documentation is built from the guides
 in `docs/` and the introduction in `website/`:
 
 ```sh
