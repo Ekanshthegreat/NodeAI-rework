@@ -24,3 +24,17 @@ or main-branch merge is part of this increment.
   versioned mission representation. Add infrastructure only for an observed need.
 - Needs attention later: deployment trust boundary and supported physical fleet
   integration. Neither blocks this local increment.
+
+### Verified fix
+
+- `Store.report` now commits observed expiry before raising a conflict for an
+  invalid late running update. Ownership checks still run before state changes.
+- Regression checks persisted `unknown`, one version/event increment, duplicate
+  reports, no heartbeat revival, retained robot reservation and correlated
+  terminal resolution. It failed before the fix and passes afterward.
+- Full PostgreSQL API/worker suite: **16 passed in 1.30 s**. Existing Starlette
+  deprecation warning remains. No ROS command formats or execution paths changed.
+- Changed: `services/mission_api/nodeai_missions/store.py`,
+  `services/mission_api/tests/test_api.py`, `docs/MISSIONS.md`, this log.
+- This improves recorded state consistency, not physical fencing or automatic
+  recovery. Those remain explicit follow-up work.

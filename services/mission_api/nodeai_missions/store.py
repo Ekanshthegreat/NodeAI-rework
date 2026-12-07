@@ -110,6 +110,7 @@ class Store:
             raise
 
     def report(self, mission_id, worker, token, state=None, detail='Worker heartbeat'):
+        conflict = None
         with self.sessions.begin() as session:
             mission = session.scalar(select(Mission).where(Mission.id == mission_id).with_for_update())
             if mission is None: raise Missing()
@@ -127,12 +128,18 @@ class Store:
                 # A late heartbeat never revives an uncertain dispatch.
                 if mission.state != 'unknown': mission.lease_until = now + LEASE_DURATION
             elif mission.state == 'unknown' and state not in TERMINAL:
-                if state != 'unknown': raise Conflict('Uncertain dispatch requires terminal evidence')
+                if state != 'unknown':
+                    conflict = Conflict('Uncertain dispatch requires terminal evidence')
             else:
                 if state != mission.state: record(session, mission, state, detail)
                 mission.lease_until = now + LEASE_DURATION
             session.flush()
-            return view(mission)
+            result = view(mission)
+        # Commit observed expiry even when this worker update must be rejected.
+        # Raising inside the transaction would erase the uncertainty event.
+        if conflict is not None:
+            raise conflict
+        return result
 
     def reconcile(self, mission_id, version, state, reason):
         with self.sessions.begin() as session:

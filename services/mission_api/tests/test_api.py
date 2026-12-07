@@ -179,3 +179,32 @@ def test_metrics_report_expired_leases_without_changing_mission_state(client, ap
     response = client.get('/metrics', headers=operator)
     assert 'nodeai_missions{state="unknown"} 1' in response.text
     assert 'nodeai_expired_leases 0' in response.text
+
+
+def test_late_running_report_commits_expiry_before_returning_conflict(client, app, operator, worker):
+    mission = submit(client, operator).json()
+    leased = claim(client, worker).json()
+    submit(client, operator, 'waiting')
+    with app.state.store.engine.begin() as connection:
+        connection.execute(update(Mission).where(Mission.id == uuid.UUID(mission['id']))
+            .values(lease_until=datetime.now(timezone.utc) - timedelta(seconds=1)))
+
+    assert report(client, worker, leased, 'running').status_code == 409
+    current = client.get(f"/missions/{mission['id']}", headers=operator).json()
+    assert current['state'] == 'unknown'
+    assert current['version'] == leased['version'] + 1
+    events_url = f"/missions/{mission['id']}/events"
+    events = client.get(events_url, headers=operator).json()
+    assert [event['state'] for event in events] == ['queued', 'dispatching', 'unknown']
+
+    # Repeated late reports neither revive the lease nor append another expiry.
+    assert report(client, worker, leased, 'running').status_code == 409
+    ownership = {'worker_id': leased['worker_id'], 'dispatch_token': leased['dispatch_token']}
+    heartbeat = client.post(f"/worker/{mission['id']}/heartbeat", headers=worker, json=ownership)
+    assert heartbeat.json()['state'] == 'unknown'
+    assert heartbeat.json()['lease_until'] == current['lease_until']
+    assert client.get(events_url, headers=operator).json() == events
+    assert claim(client, worker).status_code == 204
+    # Correlated terminal evidence still resolves the held dispatch.
+    assert report(client, worker, leased, 'succeeded').json()['state'] == 'succeeded'
+    assert claim(client, worker).status_code == 200
