@@ -18,8 +18,8 @@ persisted two-waypoint mission, checks duplicate submission and waits for its
 real ROS action-fixture result. [Saved local run](../services/mission_api/examples/fixture-run.json).
 The fixture generates poses and battery readings; it uses no robot hardware.
 
-Compose starts PostgreSQL, RabbitMQ, the API, a worker and the ROS fixture.
-Without `--profile demo`, Compose starts the database, broker and API.
+Compose starts PostgreSQL, RabbitMQ, the API, lease recovery, a worker and the ROS fixture.
+Without `--profile demo`, the database, broker, API and lease recovery run.
 `docker compose down` keeps the named database and broker volumes.
 
 Local defaults are `operator-local-development` and `worker-local-development`
@@ -70,11 +70,15 @@ sequenceDiagram
 Claims use row locks with `SKIP LOCKED`; a partial unique index permits only one
 active mission per robot. A claim is committed before anything is sent to ROS.
 Workers renew a 30-second lease every five seconds independently of robot traffic.
-Expired leases become `unknown` when observed by a claim/heartbeat/report call.
+Expired leases become `unknown` when observed by a claim/heartbeat/report call
+or the separate recovery process.
 They are never automatically queued again and continue to reserve the robot.
 Each claim processes at most 100 expired leases, oldest first, skipping locked
-rows. Further claim calls drain the remaining backlog. This bounds rows locked
-and expiry events written per claim, not the database scan time or a recovery SLA.
+rows. The recovery process also handles one batch per tick (five seconds by
+default), even when workers stop and no requests arrive. A partial lease-expiry
+index supports this scan. Each successful tick drains at most 100 rows; lock
+contention, a backlog or database outages can delay detection. This is not a
+recovery SLA. Unknown missions still require evidence before reconciliation.
 A late running report returns 409 after committing the observed expiry and its
 event; rejecting the update does not roll that observation back.
 
@@ -110,7 +114,7 @@ change the local broker password. A standalone API or worker accepts
 `GET /metrics` accepts the operator bearer token and serves Prometheus text
 format. One PostgreSQL query counts missions by state and counts expired
 dispatch leases. A scrape reads the current state without changing it. The
-claim path still moves expired missions to `unknown`, which continues to
+claim and background recovery paths move expired missions to `unknown`, which continues to
 reserve the robot until reconciliation.
 
 ```sh
@@ -136,3 +140,10 @@ CI runs the PostgreSQL concurrency/restart checks and the full Compose/ROS smoke
 path. The service currently has a database-backed queue, shared role tokens and
 one local worker. OIDC, a React API integration and cloud deployment
 remain later stages.
+
+Run recovery separately with `python -m nodeai_missions.recovery` from
+`services/mission_api`, using `NODEAI_DATABASE_URL`. `--once` performs one batch
+and exits nonzero on storage failure; `--interval 5` sets seconds between batches
+(1–300). The daemon logs storage failures without connection details and retries
+next tick. SIGINT/SIGTERM stop it after any current database operation.
+Multiple instances skip each other's locked rows; neither sends robot commands.

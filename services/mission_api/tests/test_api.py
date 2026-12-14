@@ -235,3 +235,44 @@ def test_claim_bounds_expiry_work_and_eventually_reconciles_backlog(client, app,
     for mission in missions:
         events = client.get(f"/missions/{mission['id']}/events", headers=operator).json()
         assert [event['state'] for event in events] == ['queued', 'dispatching', 'unknown']
+
+
+def test_recovery_without_worker_requests_retains_reservation(client, app, operator, worker):
+    from threading import Event
+    from nodeai_missions.recovery import run
+
+    expired = submit(client, operator).json()
+    claimed = claim(client, worker).json()
+    waiting = submit(client, operator, 'waiting').json()
+    healthy = submit(client, operator, 'healthy', {**PAYLOAD, 'robot_id': 'agv2'}).json()
+    assert claim(client, worker, robots=['agv2']).json()['id'] == healthy['id']
+    with app.state.store.engine.begin() as connection:
+        connection.execute(update(Mission).where(Mission.id == uuid.UUID(expired['id']))
+            .values(lease_until=datetime.now(timezone.utc) - timedelta(seconds=1)))
+
+    assert run(app.state.store, Event(), once=True) == 0
+    assert run(app.state.store, Event(), once=True) == 0
+    current = app.state.store.get(uuid.UUID(expired['id']))
+    assert current['state'] == 'unknown'
+    assert str(current['dispatch_token']) == claimed['dispatch_token']
+    assert current['version'] == claimed['version'] + 1
+    assert app.state.store.get(uuid.UUID(waiting['id']))['state'] == 'queued'
+    assert app.state.store.get(uuid.UUID(healthy['id']))['state'] == 'dispatching'
+    assert [row['state'] for row in app.state.store.events(uuid.UUID(expired['id']), 0, 100)] == [
+        'queued', 'dispatching', 'unknown']
+    assert claim(client, worker).status_code == 204
+
+
+def test_recovery_skips_locked_dispatch_and_revisits_it(client, app, operator, worker):
+    from sqlalchemy import select
+    mission = submit(client, operator).json()
+    claim(client, worker)
+    mission_id = uuid.UUID(mission['id'])
+    with app.state.store.engine.begin() as connection:
+        connection.execute(update(Mission).values(
+            lease_until=datetime.now(timezone.utc) - timedelta(seconds=1)))
+    with app.state.store.sessions.begin() as session:
+        session.scalar(select(Mission).where(Mission.id == mission_id).with_for_update())
+        assert app.state.store.expire_leases() == 0
+    assert app.state.store.expire_leases() == 1
+    assert app.state.store.expire_leases() == 0

@@ -33,6 +33,17 @@ def record(session, mission, state, detail):
     session.add(MissionEvent(mission_id=mission.id, state=state, version=mission.version, detail=detail))
 
 
+def expire_batch(session):
+    expired = session.scalars(select(Mission).where(Mission.state.in_(LEASED),
+        Mission.lease_until < func.now())
+        .order_by(Mission.lease_until, Mission.id).limit(EXPIRY_BATCH_SIZE)
+        .with_for_update(skip_locked=True)).all()
+    for mission in expired:
+        record(session, mission, 'unknown', 'Worker lease expired; reconcile before dispatching again')
+    session.flush()
+    return len(expired)
+
+
 class Store:
     def __init__(self, url):
         if not url.startswith('postgresql+psycopg://'):
@@ -87,16 +98,14 @@ class Store:
             return [dict(sequence=row.sequence, state=row.state, version=row.version,
                          detail=row.detail, recorded_at=row.recorded_at) for row in rows]
 
+    def expire_leases(self):
+        with self.sessions.begin() as session:
+            return expire_batch(session)
+
     def claim(self, worker, robots):
         try:
             with self.sessions.begin() as session:
-                expired = session.scalars(select(Mission).where(Mission.state.in_(LEASED),
-                    Mission.lease_until < func.now())
-                    .order_by(Mission.lease_until, Mission.id).limit(EXPIRY_BATCH_SIZE)
-                    .with_for_update(skip_locked=True)).all()
-                for mission in expired:
-                    record(session, mission, 'unknown', 'Worker lease expired; reconcile before dispatching again')
-                session.flush()
+                expire_batch(session)
                 active = aliased(Mission)
                 mission = session.scalar(select(Mission).where(Mission.state == 'queued', Mission.robot_id.in_(robots),
                     ~exists(select(active.id).where(active.robot_id == Mission.robot_id, active.state.in_(ACTIVE))))
