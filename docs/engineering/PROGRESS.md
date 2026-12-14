@@ -50,3 +50,21 @@ or main-branch merge is part of this increment.
 - Changed: `services/mission_api/tests/test_worker.py`, this log and learning guide.
 - Scope: verifies the conservative database/worker boundary with a controlled
   bridge fixture. It does not prove durable fencing or physical robot restart safety.
+
+
+## December 13, 2026 — bounded lease-expiry work
+
+- A claim previously locked every expired dispatch before looking for queued work.
+  It now processes at most 100, ordered by lease expiry and mission ID, with
+  `SKIP LOCKED`. Uncertain missions keep their robot reservations.
+- Added a real PostgreSQL regression using a batch of two across five expired
+  dispatches. Successive claims recover 2/4/5 rows; each mission gets one expiry
+  event, and no automatic redispatch occurs.
+- Tests: full API/worker suite, 19 passed in 0.79 s. The first attempt preceded
+  database readiness; rerunning after `pg_isready` passed. Existing TestClient
+  deprecation warning remains.
+- Changed: `store.py`, `test_api.py`, mission guide, this log and learning guide.
+- This bounds mutation/locking work, not all query execution time. An expiry
+  index, contention measurement and a background recovery policy remain open.
+- Previous PR CI passed before this change; this increment remains on the same
+  draft PR, without a main merge or deployment.

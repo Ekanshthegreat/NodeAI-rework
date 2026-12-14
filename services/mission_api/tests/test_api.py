@@ -208,3 +208,30 @@ def test_late_running_report_commits_expiry_before_returning_conflict(client, ap
     # Correlated terminal evidence still resolves the held dispatch.
     assert report(client, worker, leased, 'succeeded').json()['state'] == 'succeeded'
     assert claim(client, worker).status_code == 200
+
+
+
+def test_claim_bounds_expiry_work_and_eventually_reconciles_backlog(client, app, operator, worker, monkeypatch):
+    from nodeai_missions import store
+    monkeypatch.setattr(store, 'EXPIRY_BATCH_SIZE', 2)
+    missions = []
+    for index in range(5):
+        robot = f'agv{index}'
+        mission = submit(client, operator, f'queued-{index}', {**PAYLOAD, 'robot_id': robot}).json()
+        assert claim(client, worker, robots=[robot]).json()['id'] == mission['id']
+        missions.append(mission)
+    with app.state.store.engine.begin() as connection:
+        connection.execute(update(Mission).values(
+            lease_until=datetime.now(timezone.utc) - timedelta(seconds=1)))
+
+    # Each claim does bounded recovery work, even when it finds no queued mission.
+    for expected_unknown in (2, 4, 5):
+        assert claim(client, worker).status_code == 204
+        counts, expired = app.state.store.mission_counts()
+        assert counts['unknown'] == expected_unknown
+        assert counts['dispatching'] == 5 - expected_unknown
+        assert expired == 5 - expected_unknown
+    assert claim(client, worker).status_code == 204
+    for mission in missions:
+        events = client.get(f"/missions/{mission['id']}/events", headers=operator).json()
+        assert [event['state'] for event in events] == ['queued', 'dispatching', 'unknown']

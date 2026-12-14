@@ -72,6 +72,9 @@ active mission per robot. A claim is committed before anything is sent to ROS.
 Workers renew a 30-second lease every five seconds independently of robot traffic.
 Expired leases become `unknown` when observed by a claim/heartbeat/report call.
 They are never automatically queued again and continue to reserve the robot.
+Each claim processes at most 100 expired leases, oldest first, skipping locked
+rows. Further claim calls drain the remaining backlog. This bounds rows locked
+and expiry events written per claim, not the database scan time or a recovery SLA.
 A late running report returns 409 after committing the observed expiry and its
 event; rejecting the update does not roll that observation back.
 

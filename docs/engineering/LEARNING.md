@@ -94,3 +94,18 @@ The other test advances the worker clock by three seconds during claim. It
 checks that stale readiness prevents sending a command. Together these exercise
 failure windows across an HTTP transaction, not merely mocked return values.
 They intentionally sacrifice automatic progress when evidence is uncertain.
+
+
+## Batching recovery work
+
+A queue claim should not also mutate an unlimited expired-lease backlog. The
+claim now uses an expiry-time/ID order and a 100-row limit. `SKIP LOCKED` lets
+another claimant pass rows already being handled. Later claims process the rest;
+rows already marked unknown no longer qualify, so they do not receive repeated
+expiry events. No unknown mission is automatically queued again.
+
+The batch trades faster individual recovery passes for more passes through a
+large backlog. A SQL row limit bounds returned/locked rows, not necessarily the
+number inspected or sorted by the database. Query plans and an appropriate
+index still matter. There is still no guaranteed expiry-detection time when no
+claims or worker reports arrive; batching is not a background reconciler.

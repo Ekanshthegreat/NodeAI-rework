@@ -10,6 +10,7 @@ LEASED = ('dispatching', 'running')
 ACTIVE = (*LEASED, 'unknown')
 TERMINAL = ('succeeded', 'cancelled', 'rejected', 'failed')
 LEASE_DURATION = timedelta(seconds=30)
+EXPIRY_BATCH_SIZE = 100
 
 
 class Conflict(Exception):
@@ -90,7 +91,9 @@ class Store:
         try:
             with self.sessions.begin() as session:
                 expired = session.scalars(select(Mission).where(Mission.state.in_(LEASED),
-                    Mission.lease_until < func.now()).with_for_update(skip_locked=True)).all()
+                    Mission.lease_until < func.now())
+                    .order_by(Mission.lease_until, Mission.id).limit(EXPIRY_BATCH_SIZE)
+                    .with_for_update(skip_locked=True)).all()
                 for mission in expired:
                     record(session, mission, 'unknown', 'Worker lease expired; reconcile before dispatching again')
                 session.flush()
