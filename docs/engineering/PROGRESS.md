@@ -68,3 +68,21 @@ or main-branch merge is part of this increment.
   index, contention measurement and a background recovery policy remain open.
 - Previous PR CI passed before this change; this increment remains on the same
   draft PR, without a main merge or deployment.
+
+## December 14, 2026 — recovery without worker traffic
+
+- The previous PR was merged before this increment. Work continues on
+  `lease-recovery`, based on remote main `091f9b8`.
+- Added a separate recovery process to Compose. It checks one batch of up to
+  100 expired dispatches per tick, preserving the robot reservation and emitting
+  one `unknown` event. No robot command or automatic redispatch occurs.
+- Claim and recovery use the same transaction helper. A partial index covers
+  lease expiry ordering. Migration 0003 and model metadata agree.
+- Database failures log no connection details and retry next tick. One-shot mode
+  fails visibly; shutdown interrupts the wait between batches.
+- Tests: 23 API/worker/recovery tests passed against disposable PostgreSQL 16
+  in 1.91 s; Compose configuration validates. Tests cover idle-worker expiry,
+  healthy dispatches, repeat scans, retained reservations, skipped locks and
+  storage outages. Existing TestClient deprecation warning remains.
+- Detection is not a five-second SLA: backlog, locks, database operation time and
+  outages add delay. Browser integration and durable robot fencing remain open.

@@ -28,6 +28,8 @@ class Mission(Base):
         Index('one_active_mission_per_robot', 'robot_id', unique=True,
               postgresql_where=text("state IN ('dispatching','running','unknown')")),
         Index('mission_queue_order', 'state', 'created_at', 'id'),
+        Index('mission_lease_expiry', 'lease_until', 'id',
+              postgresql_where=text("state IN ('dispatching','running')")),
     )
 
 

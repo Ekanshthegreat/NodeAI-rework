@@ -109,3 +109,18 @@ large backlog. A SQL row limit bounds returned/locked rows, not necessarily the
 number inspected or sorted by the database. Query plans and an appropriate
 index still matter. There is still no guaranteed expiry-detection time when no
 claims or worker reports arrive; batching is not a background reconciler.
+
+## Independent lease recovery
+
+An API request should not be required to discover that a worker disappeared.
+The recovery process polls PostgreSQL independently; its only job is to mark
+expired ownership uncertain. Each tick uses a short transaction with row locks
+and `SKIP LOCKED`, so concurrent claims or another recovery process can proceed.
+A partial index stores leased rows in expiry order. It adds index maintenance
+to state changes in exchange for a focused recovery access path; it does not
+guarantee a latency bound.
+
+Recovery does not infer whether the robot moved. Keeping `unknown` reserved
+prevents a second mission from turning missing evidence into duplicate motion.
+The process sleeps after every batch rather than draining without a pause,
+bounding per-tick mutations and avoiding a retry spin during outages.

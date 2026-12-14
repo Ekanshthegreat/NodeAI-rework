@@ -46,6 +46,17 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+  recovery:
+    build:
+      context: .
+      dockerfile: services/mission_api/Dockerfile
+    environment:
+      NODEAI_DATABASE_URL: postgresql+psycopg://nodeai:${NODEAI_DB_PASSWORD:-nodeai-local-only}@db/nodeai
+    command: [python, -m, nodeai_missions.recovery]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
   ros-fixture:
     profiles: [demo]
     build:
