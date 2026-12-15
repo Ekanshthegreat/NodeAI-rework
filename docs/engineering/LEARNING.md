@@ -124,3 +124,12 @@ Recovery does not infer whether the robot moved. Keeping `unknown` reserved
 prevents a second mission from turning missing evidence into duplicate motion.
 The process sleeps after every batch rather than draining without a pause,
 bounding per-tick mutations and avoiding a retry spin during outages.
+
+## Admission is a shared-state decision
+
+An in-process counter cannot cap a queue shared by multiple API servers. A
+transaction-scoped PostgreSQL advisory lock serializes admission checks across
+those processes. An insert that exceeds capacity rolls back before its lifecycle
+event commits. Existing idempotency keys remain valid at capacity, so a lost
+response does not force the client to create another mission. Claims and recovery
+use separate ownership rules; this lock is not a robot execution lock.

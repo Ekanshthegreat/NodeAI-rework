@@ -7,6 +7,41 @@ from nodeai_missions.models import Mission
 PAYLOAD = {'robot_id': 'agv1', 'targets': [{'x': 1, 'y': 2, 'yaw': 0}]}
 
 
+def test_full_queue_preserves_idempotency_and_frees_capacity_on_claim(client, app, operator, worker, monkeypatch):
+    from nodeai_missions import store
+    monkeypatch.setattr(store, 'MAX_QUEUED_MISSIONS', 2)
+    first = submit(client, operator, 'one')
+    assert first.status_code == 201
+    assert submit(client, operator, 'two').status_code == 201
+    rejected = submit(client, operator, 'three')
+    assert rejected.status_code == 503
+    assert rejected.headers['retry-after'] == '5'
+    assert submit(client, operator, 'one').json()['id'] == first.json()['id']
+    assert submit(client, operator, 'one', {**PAYLOAD, 'robot_id': 'agv2'}).status_code == 409
+    assert app.state.store.mission_counts()[0]['queued'] == 2
+    assert claim(client, worker).status_code == 200
+    assert submit(client, operator, 'three').status_code == 201
+    assert app.state.store.mission_counts()[0]['queued'] == 2
+
+
+def test_queue_limit_is_shared_across_api_instances(client, app, operator, monkeypatch):
+    from fastapi.testclient import TestClient
+    from nodeai_missions import store
+    from nodeai_missions.api import create_app
+    from nodeai_missions.models import MissionEvent
+    from sqlalchemy import func, select
+    monkeypatch.setattr(store, 'MAX_QUEUED_MISSIONS', 2)
+    other = create_app(app.state.store.engine.url.render_as_string(hide_password=False),
+                       'operator-test-token', 'worker-test-token')
+    with TestClient(other) as second:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            replies = list(pool.map(lambda i: submit(client if i % 2 else second, operator, f'load-{i}'), range(8)))
+    assert sorted(r.status_code for r in replies) == [201, 201, 503, 503, 503, 503, 503, 503]
+    assert app.state.store.mission_counts()[0]['queued'] == 2
+    with app.state.store.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(MissionEvent)) == 2
+
+
 def submit(client, operator, key='first', payload=None):
     return client.post('/missions', headers={**operator, 'Idempotency-Key': key}, json=payload or PAYLOAD)
 

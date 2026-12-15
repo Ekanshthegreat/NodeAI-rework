@@ -86,3 +86,17 @@ or main-branch merge is part of this increment.
   storage outages. Existing TestClient deprecation warning remains.
 - Detection is not a five-second SLA: backlog, locks, database operation time and
   outages add delay. Browser integration and durable robot fencing remain open.
+
+### Queue admission follow-up
+
+- Previous recovery PR merged; this increment starts from main 9257d28 on
+  `queue-admission`. Detailed next gates: [ROADMAP.md](ROADMAP.md).
+- Queued backlog is capped at 1,000 with a transaction-scoped PostgreSQL advisory
+  lock across API instances. Capacity failures roll back the insertion and emit
+  no event; idempotent retries and payload conflicts preserve existing semantics.
+- 25 API/worker/recovery tests passed against disposable PostgreSQL 16 in 10.67 s.
+  Two new cases cover capacity release and eight concurrent requests across two
+  API instances. Existing TestClient warning remains.
+- Counts queued missions only. It does not bound history, establish service
+  throughput or replace worker/robot ownership. Coarse admission locking needs
+  workload measurement. Next: shared versioned UI/API contract.
