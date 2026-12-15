@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from datetime import datetime
 import math
 import os
 import secrets
@@ -26,6 +27,33 @@ class NewMission(BaseModel):
     model_config = ConfigDict(extra='forbid')
     robot_id: ID
     targets: Annotated[list[Target], Field(min_length=1, max_length=20)]
+
+
+MissionState = Literal['queued', 'dispatching', 'running', 'unknown',
+                       'succeeded', 'cancelled', 'rejected', 'failed']
+
+
+class MissionView(BaseModel):
+    schema_version: Literal[1] = 1
+    id: uuid.UUID
+    robot_id: ID
+    request: NewMission
+    state: MissionState
+    version: Annotated[int, Field(ge=1)]
+    worker_id: ID | None
+    dispatch_token: uuid.UUID | None
+    lease_until: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class EventView(BaseModel):
+    schema_version: Literal[1] = 1
+    sequence: Annotated[int, Field(ge=1)]
+    state: MissionState
+    version: Annotated[int, Field(ge=1)]
+    detail: str
+    recorded_at: datetime
 
 
 class Claim(BaseModel):
@@ -60,7 +88,7 @@ def create_app(database_url, api_token, worker_token, amqp_url=None):
     async def lifespan(_app):
         yield
         store.engine.dispose()
-    app = FastAPI(title='NodeAI mission service', lifespan=lifespan)
+    app = FastAPI(title='NodeAI mission service', version='1.0.0', lifespan=lifespan)
     app.state.store = store
     app.add_middleware(BoundedJSONBody)
     def auth(expected):
@@ -102,31 +130,33 @@ def create_app(database_url, api_token, worker_token, amqp_url=None):
         ])
         return Response('\n'.join(lines) + '\n', media_type='text/plain; version=0.0.4')
 
-    @app.post('/missions', dependencies=[operator])
+    @app.post('/missions', dependencies=[operator], response_model=MissionView,
+              responses={201: {'model': MissionView, 'description': 'Mission created'}})
     def submit(body: NewMission, response: Response, background: BackgroundTasks, idempotency_key: Annotated[ID, Header()]):
         mission, created = store.submit(idempotency_key, body.model_dump(mode='json'))
         response.status_code = 201 if created else 200
         if created and amqp_url:
             background.add_task(notify_worker, amqp_url)
         return mission
-    @app.get('/missions/{mission_id}', dependencies=[operator])
+    @app.get('/missions/{mission_id}', dependencies=[operator], response_model=MissionView)
     def get(mission_id: uuid.UUID): return store.get(mission_id)
-    @app.get('/missions/{mission_id}/events', dependencies=[operator])
+    @app.get('/missions/{mission_id}/events', dependencies=[operator], response_model=list[EventView])
     def events(mission_id: uuid.UUID, after: Annotated[int, Query(ge=0)] = 0,
                limit: Annotated[int, Query(ge=1, le=100)] = 100):
         return store.events(mission_id, after, limit)
-    @app.post('/worker/claim', dependencies=[worker])
+    @app.post('/worker/claim', dependencies=[worker], response_model=MissionView,
+              responses={204: {'description': 'No eligible mission'}})
     def claim(body: Claim, response: Response):
         mission = store.claim(body.worker_id, body.robot_ids)
         if mission is None: return Response(status_code=204)
         return mission
-    @app.post('/worker/{mission_id}/heartbeat', dependencies=[worker])
+    @app.post('/worker/{mission_id}/heartbeat', dependencies=[worker], response_model=MissionView)
     def heartbeat(mission_id: uuid.UUID, body: Ownership):
         return store.report(mission_id, body.worker_id, body.dispatch_token)
-    @app.post('/worker/{mission_id}/report', dependencies=[worker])
+    @app.post('/worker/{mission_id}/report', dependencies=[worker], response_model=MissionView)
     def report(mission_id: uuid.UUID, body: Report):
         return store.report(mission_id, body.worker_id, body.dispatch_token, body.state, body.detail)
-    @app.post('/missions/{mission_id}/reconcile', dependencies=[operator])
+    @app.post('/missions/{mission_id}/reconcile', dependencies=[operator], response_model=MissionView)
     def reconcile(mission_id: uuid.UUID, body: Reconcile):
         return store.reconcile(mission_id, body.expected_version, body.state, body.reason)
     return app

@@ -52,6 +52,13 @@ same mission with 200; different content with that key returns 409. Read the
 mission at `/missions/{id}` and its ordered history at `/missions/{id}/events`.
 Event queries support `after` and `limit` (maximum 100).
 
+Mission and event responses include `schema_version: 1`. Mission `version` is
+the lifecycle revision, a separate value. OpenAPI documents typed response models,
+including mission creation (201), idempotent replay (200) and an empty claim
+(204). Clients should check schema_version before interpreting new contract
+versions. The API checks response shapes; business ownership rules remain in
+the store. This is the contract foundation for the future React service console.
+
 POST bodies are capped at 16 KiB, 16 nesting levels and five seconds to receive.
 Duplicate JSON fields and nonfinite constants are rejected before validation.
 Targets use the same coordinate/yaw bounds as the ROS bridge.

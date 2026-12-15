@@ -56,6 +56,33 @@ def report(client, worker, mission, state, token=None):
               'state': state, 'detail': 'Observed by the bridge fixture'})
 
 
+def test_versioned_response_contract_covers_lifecycle_and_empty_claim(client, operator, worker):
+    from nodeai_missions.api import MissionView, EventView
+    created = submit(client, operator).json()
+    assert created['schema_version'] == 1
+    assert MissionView.model_validate(created).worker_id is None
+    assert created['dispatch_token'] is None
+    leased = claim(client, worker).json()
+    assert MissionView.model_validate(leased).dispatch_token is not None
+    assert leased['schema_version'] == 1
+    for state in ['running', 'succeeded']:
+        result = report(client, worker, leased, state).json()
+        assert result['schema_version'] == 1
+        assert MissionView.model_validate(result).state == state
+    events = client.get(f"/missions/{created['id']}/events", headers=operator).json()
+    assert [EventView.model_validate(row).state for row in events] == [
+        'queued', 'dispatching', 'running', 'succeeded']
+    assert all(row['schema_version'] == 1 for row in events)
+    empty = claim(client, worker)
+    assert empty.status_code == 204 and empty.content == b''
+    schema = client.get('/openapi.json').json()
+    assert schema['info']['version'] == '1.0.0'
+    assert '201' in schema['paths']['/missions']['post']['responses']
+    assert 'content' not in schema['paths']['/worker/claim']['post']['responses']['204']
+    assert schema['paths']['/missions/{mission_id}']['get']['responses']['200']['content'][
+        'application/json']['schema']['$ref'].endswith('/MissionView')
+
+
 def test_submission_is_idempotent_and_conflicts_are_explicit(client, operator):
     first = submit(client, operator)
     assert first.status_code == 201
