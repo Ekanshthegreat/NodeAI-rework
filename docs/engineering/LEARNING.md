@@ -133,3 +133,12 @@ those processes. An insert that exceeds capacity rolls back before its lifecycle
 event commits. Existing idempotency keys remain valid at capacity, so a lost
 response does not force the client to create another mission. Claims and recovery
 use separate ownership rules; this lock is not a robot execution lock.
+
+## API schema version versus mission version
+
+The API response schema describes a wire contract; the mission version counts
+state changes in one persisted mission. Combining them would break optimistic
+reconciliation. Typed response models document UUIDs, timestamps, nullable
+ownership and lifecycle states, and let FastAPI verify output shapes. Declaring
+201 and 204 matters for generated clients: a successful empty claim has no JSON
+to parse. Database transactions still enforce execution invariants.

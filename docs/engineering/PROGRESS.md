@@ -100,3 +100,13 @@ or main-branch merge is part of this increment.
 - Counts queued missions only. It does not bound history, establish service
   throughput or replace worker/robot ownership. Coarse admission locking needs
   workload measurement. Next: shared versioned UI/API contract.
+
+### Versioned mission response contract
+
+- Added typed mission/event response models and schema_version 1. Mission
+  lifecycle version remains independent. OpenAPI now describes 201 creation and
+  empty 204 claims explicitly, alongside the existing 200 responses.
+- All 26 PostgreSQL service tests pass in 1.97 s, including lifecycle response
+  validation, event shapes and OpenAPI/empty-claim checks. Existing warning only.
+- Existing request formats and ledger logic are unchanged. React type generation
+  and end-to-end console integration remain next steps.
