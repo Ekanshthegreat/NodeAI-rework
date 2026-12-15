@@ -11,6 +11,7 @@ ACTIVE = (*LEASED, 'unknown')
 TERMINAL = ('succeeded', 'cancelled', 'rejected', 'failed')
 LEASE_DURATION = timedelta(seconds=30)
 EXPIRY_BATCH_SIZE = 100
+MAX_QUEUED_MISSIONS = 1000
 
 
 class Conflict(Exception):
@@ -18,6 +19,10 @@ class Conflict(Exception):
 
 
 class Missing(Exception):
+    pass
+
+
+class QueueFull(Exception):
     pass
 
 
@@ -71,6 +76,9 @@ class Store:
 
     def submit(self, key, payload):
         with self.sessions.begin() as session:
+            # All API instances serialize admission through this database lock.
+            # It is held only for the insert/count/event transaction, not dispatch.
+            session.execute(text('SELECT pg_advisory_xact_lock(5128521, 1)'))
             mission = session.execute(insert(Mission).values(id=uuid.uuid4(), idempotency_key=key,
                 robot_id=payload['robot_id'], request=payload, state='queued', version=1)
                 .on_conflict_do_nothing(index_elements=['idempotency_key']).returning(Mission)).scalar_one_or_none()
@@ -80,6 +88,9 @@ class Store:
                 if mission.request != payload:
                     raise Conflict('Idempotency key already belongs to a different request')
             else:
+                queued = session.scalar(select(func.count()).select_from(Mission).where(Mission.state == 'queued'))
+                if queued > MAX_QUEUED_MISSIONS:
+                    raise QueueFull('Queued mission capacity reached; retry later')
                 session.add(MissionEvent(mission_id=mission.id, state='queued', version=1, detail='Mission accepted'))
             session.flush()
             return view(mission), created

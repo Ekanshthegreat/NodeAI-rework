@@ -39,6 +39,14 @@ curl -X POST http://127.0.0.1:8000/missions \
   -d '{"robot_id":"agv1","targets":[{"x":1,"y":2,"yaw":0}]}'
 ```
 
+Admission is capped at 1,000 queued missions per database. API instances use a
+transaction-scoped advisory lock for the insert/count/event check. At capacity,
+a new request returns 503 with `Retry-After: 5` and persists nothing. This delay
+is advisory, not a promise that capacity will be available. Existing idempotency
+keys still resolve; claims release queue capacity. Active missions and retained
+history are outside this backlog limit. All admission writers must use the same
+protocol; lock contention is a measurement gate before scaling.
+
 The first request returns 201. Repeating the same key and payload returns the
 same mission with 200; different content with that key returns 409. Read the
 mission at `/missions/{id}` and its ordered history at `/missions/{id}/events`.

@@ -7,7 +7,7 @@ import uuid
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt
 from sqlalchemy.exc import SQLAlchemyError
-from .store import Conflict, Missing, Store
+from .store import Conflict, Missing, QueueFull, Store
 from .boundary import BoundedJSONBody
 from .broker import notify_worker
 
@@ -82,6 +82,10 @@ def create_app(database_url, api_token, worker_token, amqp_url=None):
     async def unavailable(_request, _error):
         from fastapi.responses import JSONResponse
         return JSONResponse(status_code=503, content={'detail': 'Mission storage unavailable'})
+    @app.exception_handler(QueueFull)
+    async def queue_full(_request, error):
+        from fastapi.responses import JSONResponse
+        return JSONResponse(status_code=503, content={'detail': str(error)}, headers={'Retry-After': '5'})
     @app.get('/healthz')
     def health():
         store.ready()
