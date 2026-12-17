@@ -69,7 +69,9 @@ export async function* catchUpMissionEvents(
   z.number().int().min(1).max(20).parse(maxPages);
   let cursor = after;
   for (let i = 0; i < maxPages; i++) {
+    signal?.throwIfAborted();
     const page = await fetchMissionEvents(id, token, cursor, signal);
+    signal?.throwIfAborted();
     const mayHaveMore = page.events.length === pageSize;
     yield { ...page, mayHaveMore };
     if (!mayHaveMore) return;

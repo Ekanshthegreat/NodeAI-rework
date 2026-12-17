@@ -77,3 +77,32 @@ it('limits work on a busy stream and rejects invalid budgets before fetching', a
   await expect(catchUpMissionEvents(missionId, 'test', { maxPages: 0 }).next()).rejects.toThrow();
   expect(request).toHaveBeenCalledTimes(1);
 });
+
+it('resumes from the applied page after a failed request', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(full))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json([]));
+  vi.stubGlobal('fetch', request);
+  const pages = catchUpMissionEvents(missionId, 'test');
+  const first = await pages.next();
+  if (first.done) throw new Error('missing first page');
+  await expect(pages.next()).rejects.toThrow('503');
+  const retry = catchUpMissionEvents(missionId, 'test', { after: first.value.cursor });
+  expect(await retry.next()).toMatchObject({
+    value: { cursor: 199, events: [], mayHaveMore: false },
+  });
+  expect(request.mock.calls[2][0]).toBe(request.mock.calls[1][0]);
+});
+
+it('does not start another request after the operator leaves', async () => {
+  const controller = new AbortController();
+  const request = vi.fn().mockResolvedValueOnce(Response.json(full));
+  vi.stubGlobal('fetch', request);
+  const pages = catchUpMissionEvents(missionId, 'test', { signal: controller.signal });
+  await pages.next();
+  controller.abort();
+  await expect(pages.next()).rejects.toMatchObject({ name: 'AbortError' });
+  expect(request).toHaveBeenCalledTimes(1);
+});
