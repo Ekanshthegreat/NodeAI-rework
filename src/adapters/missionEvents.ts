@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+const pageSize = 100;
 const sequence = z.number().int().positive().safe();
 const page = z
   .array(
@@ -21,7 +22,7 @@ const page = z
       recorded_at: z.string().datetime({ offset: true }),
     })
   )
-  .max(100);
+  .max(pageSize);
 
 // Sequences are global. Other robots may account for gaps between events.
 export function parseMissionEvents(input: unknown, after = 0) {
@@ -52,4 +53,26 @@ export async function fetchMissionEvents(
   });
   if (!response.ok) throw new Error(`Mission events request failed (${response.status})`);
   return parseMissionEvents(await response.json(), cursor);
+}
+
+// Yield one validated page at a time. Save its cursor only after applying the
+// events so a failed request or consumer can resume from the last checkpoint.
+export async function* catchUpMissionEvents(
+  id: string,
+  token: string,
+  {
+    after = 0,
+    maxPages = 5,
+    signal,
+  }: { after?: number; maxPages?: number; signal?: AbortSignal } = {}
+) {
+  z.number().int().min(1).max(20).parse(maxPages);
+  let cursor = after;
+  for (let i = 0; i < maxPages; i++) {
+    const page = await fetchMissionEvents(id, token, cursor, signal);
+    const mayHaveMore = page.events.length === pageSize;
+    yield { ...page, mayHaveMore };
+    if (!mayHaveMore) return;
+    cursor = page.cursor;
+  }
 }

@@ -1,5 +1,5 @@
 import { expect, it, vi, afterEach } from 'vitest';
-import { parseMissionEvents, fetchMissionEvents } from './missionEvents';
+import { parseMissionEvents, fetchMissionEvents, catchUpMissionEvents } from './missionEvents';
 
 const event = {
   schema_version: 1,
@@ -41,4 +41,39 @@ it('passes the cursor and rejects stale responses and HTTP errors', async () => 
     expect.objectContaining({ headers: { Authorization: 'Bearer test' }, redirect: 'error' })
   );
   await expect(fetchMissionEvents(id, 'test')).rejects.toThrow('401');
+});
+
+const missionId = '123e4567-e89b-42d3-a456-426614174000';
+const full = Array.from({ length: 100 }, (_, i) => ({
+  ...event,
+  sequence: 2 * i + 1,
+  version: i + 1,
+}));
+
+it('reads past 100 events and stops at the short page', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(full))
+    .mockResolvedValueOnce(
+      Response.json([{ ...event, sequence: 205, version: 101, state: 'succeeded' }])
+    );
+  vi.stubGlobal('fetch', request);
+  const seen = [];
+  for await (const page of catchUpMissionEvents(missionId, 'test'))
+    seen.push([page.cursor, page.mayHaveMore]);
+  expect(seen).toEqual([
+    [199, true],
+    [205, false],
+  ]);
+  expect(request.mock.calls[1][0]).toContain('?after=199');
+});
+
+it('limits work on a busy stream and rejects invalid budgets before fetching', async () => {
+  const request = vi.fn().mockResolvedValueOnce(Response.json(full));
+  vi.stubGlobal('fetch', request);
+  const pages = catchUpMissionEvents(missionId, 'test', { maxPages: 1 });
+  expect(await pages.next()).toMatchObject({ value: { cursor: 199, mayHaveMore: true } });
+  expect((await pages.next()).done).toBe(true);
+  await expect(catchUpMissionEvents(missionId, 'test', { maxPages: 0 }).next()).rejects.toThrow();
+  expect(request).toHaveBeenCalledTimes(1);
 });
