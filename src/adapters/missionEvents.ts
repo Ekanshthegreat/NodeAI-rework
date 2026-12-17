@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+const pageSize = 100;
 const sequence = z.number().int().positive().safe();
 const page = z
   .array(
@@ -21,7 +22,7 @@ const page = z
       recorded_at: z.string().datetime({ offset: true }),
     })
   )
-  .max(100);
+  .max(pageSize);
 
 // Sequences are global. Other robots may account for gaps between events.
 export function parseMissionEvents(input: unknown, after = 0) {
@@ -32,4 +33,48 @@ export function parseMissionEvents(input: unknown, after = 0) {
     cursor = event.sequence;
   }
   return { events, cursor };
+}
+
+// Keep credentials in the caller's session. Never forward them on redirects.
+export async function fetchMissionEvents(
+  id: string,
+  token: string,
+  after = 0,
+  signal?: AbortSignal
+) {
+  const mission = z.string().uuid().parse(id);
+  const cursor = z.number().int().nonnegative().safe().parse(after);
+  const response = await fetch(`/missions/${mission}/events?after=${cursor}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    redirect: 'error',
+    mode: 'same-origin',
+    cache: 'no-store',
+    signal,
+  });
+  if (!response.ok) throw new Error(`Mission events request failed (${response.status})`);
+  return parseMissionEvents(await response.json(), cursor);
+}
+
+// Yield one validated page at a time. Save its cursor only after applying the
+// events so a failed request or consumer can resume from the last checkpoint.
+export async function* catchUpMissionEvents(
+  id: string,
+  token: string,
+  {
+    after = 0,
+    maxPages = 5,
+    signal,
+  }: { after?: number; maxPages?: number; signal?: AbortSignal } = {}
+) {
+  z.number().int().min(1).max(20).parse(maxPages);
+  let cursor = after;
+  for (let i = 0; i < maxPages; i++) {
+    signal?.throwIfAborted();
+    const page = await fetchMissionEvents(id, token, cursor, signal);
+    signal?.throwIfAborted();
+    const mayHaveMore = page.events.length === pageSize;
+    yield { ...page, mayHaveMore };
+    if (!mayHaveMore) return;
+    cursor = page.cursor;
+  }
 }
