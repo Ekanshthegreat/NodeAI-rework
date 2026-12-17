@@ -1,97 +1,61 @@
-.recording-page {
-  min-height: 100svh;
-  background: #f0f2e9;
-  color: #283428;
-  font-family: Arial, Helvetica, sans-serif;
-  padding: 30px 5% 40px;
+html:has(.recording-page),
+body:has(.recording-page) {
+  background: white;
 }
-.recording-page > header {
+.recording-page {
+  max-width: 960px;
+  margin: 1.6em auto;
+  padding: 0 1em;
+  color: black;
+  font:
+    17px/1.35 'Times New Roman',
+    Times,
+    serif;
+}
+.recording-page header,
+.recording-page footer {
   display: flex;
   justify-content: space-between;
-  font-size: 14px;
+  flex-wrap: wrap;
+  gap: 0.6em;
 }
-.recording-page a {
-  color: inherit;
-  text-underline-offset: 4px;
+.recording-page a,
+.recording-page button {
+  color: #0000bc;
+  text-decoration: underline;
+  cursor: pointer;
 }
-.recording-page > section {
-  max-width: 1280px;
-  margin: 65px auto 0;
+.recording-page section {
+  text-align: center;
 }
 .recording-label {
-  font:
-    11px ui-monospace,
-    monospace;
-  letter-spacing: 1px;
+  margin-top: 1em;
+  font-size: 0.85em;
 }
 .recording-page h1 {
-  font-size: clamp(44px, 6vw, 76px);
-  font-weight: 400;
-  letter-spacing: -3px;
-  line-height: 1.1;
-  margin: 15px 0;
-}
-.recording-description {
-  color: #65735b;
-  line-height: 1.6;
-  font-size: 17px;
-  max-width: 620px;
+  font-size: 2em;
+  font-weight: bold;
 }
 .recording-page nav {
   display: flex;
-  gap: 24px;
-  margin: 32px 0 16px;
-  flex-wrap: wrap;
+  gap: 1em;
+  justify-content: center;
+  margin: 0.8em 0;
+  padding-bottom: 0.8em;
+  border-bottom: 1px solid #888;
 }
-.recording-page nav button {
-  padding: 0 0 8px;
-  border: 0;
-  border-bottom: 1px solid transparent;
-  background: transparent;
-  color: #65735b;
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-.recording-page nav button[aria-pressed='true'] {
-  color: #283428;
-  border-bottom-color: #283428;
+.recording-page button[aria-pressed='true'] {
+  color: black;
+  text-decoration: none;
+  font-weight: bold;
 }
 .recording-page video {
   width: 100%;
-  aspect-ratio: 16 / 9;
-  display: block;
-  background: #232725;
-  box-shadow: 0 14px 35px #28342812;
+  aspect-ratio: 16/9;
+  background: black;
 }
-.recording-page section footer {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-top: 22px;
-  font-size: 12px;
-  line-height: 1.7;
-  color: #65735b;
-}
-.recording-page :is(a, button):focus-visible {
-  outline: 2px solid #65735b;
-  outline-offset: 5px;
-}
-@media (max-width: 650px) {
-  .recording-page {
-    padding: 24px 7%;
-  }
-  .recording-page > section {
-    margin-top: 48px;
-  }
-  .recording-description {
-    font-size: 15px;
-  }
-  .recording-page nav {
-    gap: 18px;
-  }
-  .recording-page nav button {
-    font-size: 12px;
-  }
+.recording-page footer {
+  margin-top: 0.7em;
+  text-align: left;
+  font-size: 0.9em;
 }

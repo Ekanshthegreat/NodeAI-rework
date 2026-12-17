@@ -16,11 +16,11 @@ export default function RecordingPage() {
   return (
     <main className="recording-page">
       <header>
-        <Link to="/">← NodeAI</Link>
+        <Link to="/">NodeAI</Link>
         <a href={`${import.meta.env.BASE_URL}docs/openrmf.html`}>Run notes</a>
       </header>
       <section>
-        <p className="recording-label">ROS 2 JAZZY / OPEN-RMF</p>
+        <p className="recording-label">ROS 2 Jazzy · Open-RMF</p>
         <h1>Office patrol</h1>
         <p className="recording-description">
           NodeAI’s task client sends a robot to the lounge. Two views of the same simulation.
@@ -64,7 +64,7 @@ export default function RecordingPage() {
           </span>
           <span>
             <a href={`${assets}evidence.json`}>Task evidence</a> ·{' '}
-            <a href={`${assets}run-data.zip`}>ROS bag & run data ↗</a>
+            <a href={`${assets}run-data.zip`}>ROS bag & run data</a>
           </span>
         </footer>
       </section>
