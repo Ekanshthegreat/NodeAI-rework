@@ -1,6 +1,6 @@
 import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import LoginPage from './pages/LoginPage';
+import ProjectPage from './pages/ProjectPage';
 import DashboardPage from './pages/DashboardPage';
 import RosPage from './pages/RosPage';
 import ReplayPage from './pages/ReplayPage';
@@ -15,7 +15,7 @@ export default function App() {
   return (
     <Router>
       <Routes>
-        <Route path="/" element={<LoginPage />} />
+        <Route path="/" element={<ProjectPage />} />
         <Route path="/recording" element={<RecordingPage />} />
         <Route path="/login" element={<Navigate to="/" replace />} />
         <Route
