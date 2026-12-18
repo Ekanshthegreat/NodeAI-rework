@@ -42,4 +42,4 @@ PostgreSQL owns mission state. RabbitMQ wakes workers, which also poll.
 If a lease expires, the robot stays reserved until the outcome is reconciled.
 The recorded patrol is a separate simulation. Hardware validation is still open.
 
-[Mission service](docs/MISSIONS.md) · [ROS setup](docs/ROS2.md) · [Operations](docs/OPERATIONS.md) · [MIT](LICENSE)
+[Python SDK and CLI](sdk/python/) · [Mission service](docs/MISSIONS.md) · [ROS setup](docs/ROS2.md) · [Operations](docs/OPERATIONS.md) · [MIT](LICENSE)
