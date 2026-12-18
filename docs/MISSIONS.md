@@ -9,7 +9,7 @@ The existing React simulator and direct ROS page still work independently.
 docker compose --profile demo up --build --wait -d
 python3 -m venv .venv-missions
 . .venv-missions/bin/activate
-pip install -r services/mission_api/requirements.lock
+pip install -r services/mission_api/requirements.lock ./sdk/python
 python services/mission_api/smoke.py
 ```
 
