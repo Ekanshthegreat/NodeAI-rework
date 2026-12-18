@@ -73,10 +73,17 @@ export async function* catchUpMissionEvents(
 ) {
   z.number().int().min(1).max(20).parse(maxPages);
   let cursor = after;
+  let nextVersion = after === 0 ? 1 : undefined;
   for (let i = 0; i < maxPages; i++) {
     signal?.throwIfAborted();
     const page = await fetchMissionEvents(id, token, cursor, signal);
     signal?.throwIfAborted();
+    if (page.events.length) {
+      if (nextVersion !== undefined && page.events[0].version !== nextVersion) {
+        throw new Error('Missing mission history at page boundary');
+      }
+      nextVersion = page.events[page.events.length - 1].version + 1;
+    }
     const mayHaveMore = page.events.length === pageSize;
     yield { ...page, mayHaveMore };
     if (!mayHaveMore) return;

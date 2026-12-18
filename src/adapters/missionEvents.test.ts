@@ -114,3 +114,16 @@ it('rejects skipped, repeated and reversed mission revisions despite increasing 
     );
   }
 });
+
+it('checks the first revision of each page before yielding it', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json([event]))
+    .mockResolvedValueOnce(Response.json(full))
+    .mockResolvedValueOnce(Response.json([{ ...event, sequence: 205, version: 102 }]));
+  vi.stubGlobal('fetch', request);
+  await expect(catchUpMissionEvents(missionId, 'test').next()).rejects.toThrow('page boundary');
+  const pages = catchUpMissionEvents(missionId, 'test');
+  await pages.next();
+  await expect(pages.next()).rejects.toThrow('page boundary');
+});
