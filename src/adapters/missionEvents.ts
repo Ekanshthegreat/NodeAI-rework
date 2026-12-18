@@ -28,8 +28,13 @@ const page = z
 export function parseMissionEvents(input: unknown, after = 0) {
   let cursor = z.number().int().nonnegative().safe().parse(after);
   const events = page.parse(input);
+  let previous: number | undefined;
   for (const event of events) {
     if (event.sequence <= cursor) throw new Error('Mission event cursor did not advance');
+    if (previous !== undefined && event.version !== previous + 1) {
+      throw new Error('Nonconsecutive mission version');
+    }
+    previous = event.version;
     cursor = event.sequence;
   }
   return { events, cursor };

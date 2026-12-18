@@ -106,3 +106,11 @@ it('does not start another request after the operator leaves', async () => {
   await expect(pages.next()).rejects.toMatchObject({ name: 'AbortError' });
   expect(request).toHaveBeenCalledTimes(1);
 });
+
+it('rejects skipped, repeated and reversed mission revisions despite increasing global IDs', () => {
+  for (const version of [4, 2, 1]) {
+    expect(() => parseMissionEvents([event, { ...event, sequence: 15, version }])).toThrow(
+      'Nonconsecutive mission version'
+    );
+  }
+});
