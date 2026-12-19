@@ -107,6 +107,9 @@ def main() -> int:
     submit.add_argument("--yaw", type=float, default=0)
     submit.add_argument("--key", required=True)
     commands.add_parser("get").add_argument("mission_id")
+    wait = commands.add_parser("wait", help="poll an existing mission without dispatching it again")
+    wait.add_argument("mission_id")
+    wait.add_argument("--timeout", type=float, default=40)
     events = commands.add_parser("events")
     events.add_argument("mission_id")
     events.add_argument("--after", type=int, default=0)
@@ -124,11 +127,18 @@ def main() -> int:
             if args.command == "submit":
                 target = {"x": args.x, "y": args.y, "yaw": args.yaw}
                 mission = api.submit(args.robot, [target], key=args.key)
+            elif args.command == "wait":
+                mission = api.wait(args.mission_id, timeout=args.timeout)
             else:
                 mission = api.get(args.mission_id)
             # Never include the worker's dispatch token in terminal output.
             print(json.dumps({k: mission[k] for k in ("id", "robot_id", "state", "version")}))
+            if args.command == "wait" and mission["state"] != "succeeded":
+                return 3
         return 0
+    except TimeoutError as error:
+        print(f"nodeai: {error}", file=sys.stderr)
+        return 4
     except (httpx.HTTPError, ValueError, KeyError) as error:
         print(f"nodeai: {error}", file=sys.stderr)
         return 1

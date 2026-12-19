@@ -93,3 +93,26 @@ def test_wait_caps_sleep_and_does_not_poll_after_deadline(monkeypatch):
             api.wait("00000000-0000-0000-0000-000000000001", timeout=1.25)
     assert calls == [0, 0.5, 1]
     assert now == 1.25
+
+
+@pytest.mark.parametrize("state, code", [("succeeded", 0), ("failed", 3), ("unknown", 3), (None, 4)])
+def test_wait_command_reports_outcome(monkeypatch, capsys, state, code):
+    mission_id = "00000000-0000-0000-0000-000000000001"
+
+    def wait(self, requested, *, timeout):
+        assert requested == mission_id and timeout == 2.5
+        if state is None:
+            raise TimeoutError("still pending")
+        return {"id": requested, "robot_id": "agv1", "state": state,
+                "version": 3, "dispatch_token": "private"}
+
+    monkeypatch.setenv("NODEAI_API_TOKEN", "test")
+    monkeypatch.setattr(Missions, "wait", wait)
+    monkeypatch.setattr("sys.argv", ["nodeai", "wait", mission_id, "--timeout", "2.5"])
+    assert main() == code
+    output = capsys.readouterr()
+    assert "private" not in output.out
+    if state is None:
+        assert not output.out and "still pending" in output.err
+    else:
+        assert state in output.out

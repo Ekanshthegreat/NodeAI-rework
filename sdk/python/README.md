@@ -43,3 +43,7 @@ Use `api.wait(mission["id"], timeout=40)` inside the client context to poll
 until the mission finishes or enters `unknown`. Check the returned state.
 An unknown outcome needs reconciliation. A polling timeout stops observation
 only. Resume with the same mission ID. Network errors propagate separately.
+
+From a shell, run `nodeai wait ID --timeout 40`. Exit code 0 means success,
+3 means a different outcome (including unknown), and 4 means the polling
+deadline expired. A network error returns 1. Keep the ID to check again.
