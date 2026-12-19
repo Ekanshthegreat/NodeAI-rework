@@ -106,3 +106,24 @@ it('does not start another request after the operator leaves', async () => {
   await expect(pages.next()).rejects.toMatchObject({ name: 'AbortError' });
   expect(request).toHaveBeenCalledTimes(1);
 });
+
+it('rejects skipped, repeated and reversed mission revisions despite increasing global IDs', () => {
+  for (const version of [4, 2, 1]) {
+    expect(() => parseMissionEvents([event, { ...event, sequence: 15, version }])).toThrow(
+      'Nonconsecutive mission version'
+    );
+  }
+});
+
+it('checks the first revision of each page before yielding it', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json([event]))
+    .mockResolvedValueOnce(Response.json(full))
+    .mockResolvedValueOnce(Response.json([{ ...event, sequence: 205, version: 102 }]));
+  vi.stubGlobal('fetch', request);
+  await expect(catchUpMissionEvents(missionId, 'test').next()).rejects.toThrow('page boundary');
+  const pages = catchUpMissionEvents(missionId, 'test');
+  await pages.next();
+  await expect(pages.next()).rejects.toThrow('page boundary');
+});
