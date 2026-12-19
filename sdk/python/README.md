@@ -38,3 +38,8 @@ When resuming, the first version is unknown until the first row arrives.
 
 Treat raw mission dictionaries as private. They can contain dispatch tokens.
 The CLI prints only the ID, robot, state and version for submit and get.
+
+Use `api.wait(mission["id"], timeout=40)` inside the client context to poll
+until the mission finishes or enters `unknown`. Check the returned state.
+An unknown outcome needs reconciliation. A polling timeout stops observation
+only. Resume with the same mission ID. Network errors propagate separately.

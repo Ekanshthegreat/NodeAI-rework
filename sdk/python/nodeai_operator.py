@@ -2,6 +2,8 @@
 import argparse
 from collections.abc import Iterator
 import json
+import math
+import time
 import os
 import sys
 from uuid import UUID
@@ -48,6 +50,25 @@ class Missions:
         mission = response.raise_for_status().json()
         _check_schema(mission)
         return mission
+
+    def wait(self, mission_id: str, *, timeout: float = 40, interval: float = 0.5) -> dict:
+        """Poll until completion or uncertainty. Never cancel or resubmit a mission."""
+        if not all(math.isfinite(v) and v > 0 for v in (timeout, interval)):
+            raise ValueError("timeout and interval must be positive and finite")
+        deadline = time.monotonic() + timeout
+        while (remaining := deadline - time.monotonic()) > 0:
+            response = self._http.get(
+                f"/missions/{UUID(mission_id)}", timeout=min(remaining, 5)
+            )
+            mission = response.raise_for_status().json()
+            _check_schema(mission)
+            state = mission.get("state")
+            if state in ("succeeded", "failed", "cancelled", "rejected", "unknown"):
+                return mission
+            if state not in ("queued", "dispatching", "running"):
+                raise ValueError("unrecognized mission state")
+            time.sleep(min(interval, max(0, deadline - time.monotonic())))
+        raise TimeoutError("mission still pending at polling deadline")
 
     def events(self, mission_id: str, *, after: int = 0, limit: int = 100) -> Iterator[dict]:
         """Catch up to the first short page. Sequence is global, version is per mission."""
