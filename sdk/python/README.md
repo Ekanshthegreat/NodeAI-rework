@@ -14,6 +14,10 @@ Use the returned ID with `nodeai get ID` and `nodeai events ID`. The default
 stack queues work. Use the [demo profile](../../docs/MISSIONS.md) to run a
 ROS fixture. The example token is for local development only.
 
+Repeat the submit command with the same key. The service returns the same
+mission ID. Change the destination while keeping that key and the service
+returns HTTP 409.
+
 ## Two stops from Python
 
 ```python
@@ -38,6 +42,8 @@ When resuming, the first version is unknown until the first row arrives.
 
 Treat raw mission dictionaries as private. They can contain dispatch tokens.
 The CLI prints only the ID, robot, state and version for submit and get.
+
+## Wait for an outcome
 
 Use `api.wait(mission["id"], timeout=40)` inside the client context to poll
 until the mission finishes or enters `unknown`. Check the returned state.

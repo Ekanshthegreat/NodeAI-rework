@@ -18,7 +18,8 @@ export default function ProjectPage() {
         <p>Robot mission scheduling and simulation with ROS 2</p>
         <nav aria-label="Project links">
           [<Link to="/app">Run simulator</Link>] [<a href={repository}>Source</a>] [
-          <a href={root + 'docs/'}>Manual</a>] [<a href={root + 'docs/ros2.html'}>ROS 2 setup</a>]
+          <a href={root + 'docs/'}>Manual</a>] [<a href={root + 'docs/operator.html'}>Python SDK</a>
+          ] [<a href={root + 'docs/ros2.html'}>ROS 2 setup</a>]
         </nav>
       </header>
       <section>

@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite, then choose **Explore mission control**.
+Open the local address printed by Vite, then choose **Run simulator**.
 
 ## Give the fleet a task
 

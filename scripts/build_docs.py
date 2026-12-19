@@ -14,7 +14,7 @@ NAME = 'NodeAI' if NODE else 'Mercury'
 REPO = 'NodeAI-rework' if NODE else 'Mercury'
 SOURCE = f'https://github.com/Ekanshthegreat/{REPO}'
 GROUPS = ([('Start here', [('index', 'Overview', 'website/handbook.md'), ('quickstart', 'Quickstart', 'website/quickstart.md')]),
-           ('The system', [('architecture', 'Architecture', 'docs/ARCHITECTURE.md'), ('missions', 'Mission service', 'docs/MISSIONS.md'), ('ros2', 'ROS 2 bridge', 'docs/ROS2.md'), ('openrmf', 'OpenRMF demo', 'docs/OPENRMF.md')]),
+           ('The system', [('operator', 'Python SDK & CLI', 'sdk/python/README.md'), ('architecture', 'Architecture', 'docs/ARCHITECTURE.md'), ('missions', 'Mission service', 'docs/MISSIONS.md'), ('ros2', 'ROS 2 bridge', 'docs/ROS2.md'), ('openrmf', 'OpenRMF demo', 'docs/OPENRMF.md')]),
            ('Work with it', [('operations', 'Services & storage', 'docs/OPERATIONS.md'), ('demo', 'Demo walkthrough', 'docs/DEMO.md')])]
           if NODE else
           [('Start here', [('index', 'Overview', 'website/handbook.md'), ('quickstart', 'Quickstart', 'website/quickstart.md')]),
@@ -30,7 +30,7 @@ def rewrite_link(match):
     if re.match(r'^(https?:|mailto:|#|data:)', value):
         return match.group(0)
     target, _, fragment = value.partition('#')
-    target = target.removeprefix('./')
+    target = target.removeprefix('./').removeprefix('../../docs/')
     candidate = target if target.startswith('website/') else 'docs/' + target
     if candidate.lower() in BY_SOURCE:
         link = BY_SOURCE[candidate.lower()] + ('#' + fragment if fragment else '')
