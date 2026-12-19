@@ -4,7 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
-import time
+from nodeai_operator import Missions
 import uuid
 import httpx
 
@@ -20,19 +20,11 @@ def smoke(base_url, token):
         repeated = client.post('/missions', headers={'Idempotency-Key': key}, json=payload)
         repeated.raise_for_status()
         assert repeated.status_code == 200 and repeated.json()['id'] == mission['id']
-        deadline = time.monotonic() + 40
-        while time.monotonic() < deadline:
-            response = client.get('/missions/'+mission['id'])
-            response.raise_for_status()
-            current = response.json()
-            if current['state'] == 'succeeded': break
-            if current['state'] in {'failed','cancelled','rejected','unknown'}:
-                raise RuntimeError('Mission ended in '+current['state'])
-            time.sleep(.5)
-        else: raise RuntimeError('Fixture mission timed out')
-        response = client.get('/missions/'+mission['id']+'/events')
-        response.raise_for_status()
-        events = response.json()
+    with Missions(base_url, token) as api:
+        current = api.wait(mission['id'])
+        if current['state'] != 'succeeded':
+            raise RuntimeError('Mission ended in ' + current['state'])
+        events = list(api.events(mission['id'], limit=2))
         assert [event['state'] for event in events] == ['queued','dispatching','running','succeeded']
         return {'source': 'Docker Compose with real ROS 2 action test fixture; no robot hardware',
                 'mission': {key: current[key] for key in ['id','robot_id','state','version']},
