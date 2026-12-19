@@ -58,3 +58,61 @@ def test_reject_broken_second_page(change):
         assert next(events)["version"] == 1
         with pytest.raises(ValueError):
             next(events)
+
+
+@pytest.mark.parametrize("outcome", ["succeeded", "failed", "cancelled", "rejected", "unknown"])
+def test_wait_stops_without_resubmitting(outcome, monkeypatch):
+    states = iter(["queued", "running", outcome])
+    monkeypatch.setattr("nodeai_operator.time.sleep", lambda seconds: None)
+
+    def respond(request):
+        assert request.method == "GET"
+        return httpx.Response(200, json={"schema_version": 1, "state": next(states)})
+
+    with Missions("http://testserver", "test", transport=httpx.MockTransport(respond)) as api:
+        result = api.wait("00000000-0000-0000-0000-000000000001")
+        assert result["state"] == outcome
+
+
+def test_wait_caps_sleep_and_does_not_poll_after_deadline(monkeypatch):
+    now = 0.0
+    calls = []
+
+    def sleep(seconds):
+        nonlocal now
+        now += seconds
+
+    def respond(request):
+        calls.append(now)
+        return httpx.Response(200, json={"schema_version": 1, "state": "running"})
+
+    from types import SimpleNamespace
+    monkeypatch.setattr("nodeai_operator.time", SimpleNamespace(monotonic=lambda: now, sleep=sleep))
+    with Missions("http://testserver", "test", transport=httpx.MockTransport(respond)) as api:
+        with pytest.raises(TimeoutError):
+            api.wait("00000000-0000-0000-0000-000000000001", timeout=1.25)
+    assert calls == [0, 0.5, 1]
+    assert now == 1.25
+
+
+@pytest.mark.parametrize("state, code", [("succeeded", 0), ("failed", 3), ("unknown", 3), (None, 4)])
+def test_wait_command_reports_outcome(monkeypatch, capsys, state, code):
+    mission_id = "00000000-0000-0000-0000-000000000001"
+
+    def wait(self, requested, *, timeout):
+        assert requested == mission_id and timeout == 2.5
+        if state is None:
+            raise TimeoutError("still pending")
+        return {"id": requested, "robot_id": "agv1", "state": state,
+                "version": 3, "dispatch_token": "private"}
+
+    monkeypatch.setenv("NODEAI_API_TOKEN", "test")
+    monkeypatch.setattr(Missions, "wait", wait)
+    monkeypatch.setattr("sys.argv", ["nodeai", "wait", mission_id, "--timeout", "2.5"])
+    assert main() == code
+    output = capsys.readouterr()
+    assert "private" not in output.out
+    if state is None:
+        assert not output.out and "still pending" in output.err
+    else:
+        assert state in output.out

@@ -2,6 +2,8 @@
 import argparse
 from collections.abc import Iterator
 import json
+import math
+import time
 import os
 import sys
 from uuid import UUID
@@ -49,6 +51,25 @@ class Missions:
         _check_schema(mission)
         return mission
 
+    def wait(self, mission_id: str, *, timeout: float = 40, interval: float = 0.5) -> dict:
+        """Poll until completion or uncertainty. Never cancel or resubmit a mission."""
+        if not all(math.isfinite(v) and v > 0 for v in (timeout, interval)):
+            raise ValueError("timeout and interval must be positive and finite")
+        deadline = time.monotonic() + timeout
+        while (remaining := deadline - time.monotonic()) > 0:
+            response = self._http.get(
+                f"/missions/{UUID(mission_id)}", timeout=min(remaining, 5)
+            )
+            mission = response.raise_for_status().json()
+            _check_schema(mission)
+            state = mission.get("state")
+            if state in ("succeeded", "failed", "cancelled", "rejected", "unknown"):
+                return mission
+            if state not in ("queued", "dispatching", "running"):
+                raise ValueError("unrecognized mission state")
+            time.sleep(min(interval, max(0, deadline - time.monotonic())))
+        raise TimeoutError("mission still pending at polling deadline")
+
     def events(self, mission_id: str, *, after: int = 0, limit: int = 100) -> Iterator[dict]:
         """Catch up to the first short page. Sequence is global, version is per mission."""
         if after < 0 or not 1 <= limit <= 100:
@@ -86,6 +107,9 @@ def main() -> int:
     submit.add_argument("--yaw", type=float, default=0)
     submit.add_argument("--key", required=True)
     commands.add_parser("get").add_argument("mission_id")
+    wait = commands.add_parser("wait", help="poll an existing mission without dispatching it again")
+    wait.add_argument("mission_id")
+    wait.add_argument("--timeout", type=float, default=40)
     events = commands.add_parser("events")
     events.add_argument("mission_id")
     events.add_argument("--after", type=int, default=0)
@@ -103,11 +127,18 @@ def main() -> int:
             if args.command == "submit":
                 target = {"x": args.x, "y": args.y, "yaw": args.yaw}
                 mission = api.submit(args.robot, [target], key=args.key)
+            elif args.command == "wait":
+                mission = api.wait(args.mission_id, timeout=args.timeout)
             else:
                 mission = api.get(args.mission_id)
             # Never include the worker's dispatch token in terminal output.
             print(json.dumps({k: mission[k] for k in ("id", "robot_id", "state", "version")}))
+            if args.command == "wait" and mission["state"] != "succeeded":
+                return 3
         return 0
+    except TimeoutError as error:
+        print(f"nodeai: {error}", file=sys.stderr)
+        return 4
     except (httpx.HTTPError, ValueError, KeyError) as error:
         print(f"nodeai: {error}", file=sys.stderr)
         return 1
