@@ -338,3 +338,36 @@ def test_recovery_skips_locked_dispatch_and_revisits_it(client, app, operator, w
         assert app.state.store.expire_leases() == 0
     assert app.state.store.expire_leases() == 1
     assert app.state.store.expire_leases() == 0
+
+
+def test_only_one_terminal_outcome_survives_reconciliation_race(client, operator, worker):
+    from threading import Barrier
+
+    submit(client, operator)
+    mission = claim(client, worker).json()
+    unknown = report(client, worker, mission, 'unknown').json()
+    path = f"/missions/{mission['id']}"
+    body = dict(expected_version=unknown['version'], state='cancelled', reason='          ')
+    assert client.post(path + '/reconcile', headers=operator, json=body).status_code == 422
+
+    ready = Barrier(2, timeout=5)
+
+    def reconcile():
+        body['reason'] = 'Operator observed Nav2 cancellation'
+        ready.wait()
+        return client.post(path + '/reconcile', headers=operator, json=body)
+
+    def late_result():
+        ready.wait()
+        return report(client, worker, mission, 'succeeded')
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        replies = [pool.submit(f) for f in (reconcile, late_result)]
+        results = [reply.result() for reply in replies]
+
+    assert sorted(r.status_code for r in results) == [200, 409]
+    winner = next(r.json() for r in results if r.status_code == 200)
+    history = client.get(path + '/events', headers=operator).json()
+    assert [row['state'] for row in history] == ['queued', 'dispatching', 'unknown', winner['state']]
+    assert history[-1]['version'] == unknown['version'] + 1
+    assert client.get(path, headers=operator).json()['state'] == winner['state']
