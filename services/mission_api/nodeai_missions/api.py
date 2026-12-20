@@ -74,7 +74,7 @@ class Report(Ownership):
 
 
 class Reconcile(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     expected_version: Annotated[int, Field(strict=True, ge=1)]
     state: Literal['succeeded', 'cancelled', 'failed']
     reason: Annotated[str, Field(min_length=10, max_length=500)]
