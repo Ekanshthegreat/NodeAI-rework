@@ -2,6 +2,8 @@
 import argparse
 import json
 import os
+import signal
+from threading import Event
 import time
 import httpx
 from websockets.sync.client import connect
@@ -11,7 +13,8 @@ from .broker import wait_for_work
 TERMINAL = {'succeeded', 'cancelled', 'rejected', 'failed'}
 
 
-def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect, deadline_seconds=150, clock=time.monotonic):
+def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect, deadline_seconds=150,
+             clock=time.monotonic, stop=None):
     headers = {'Authorization': 'Bearer ' + worker_token}
     with socket_factory(bridge_url, origin='http://localhost:5173', open_timeout=3, max_size=65536) as socket:
         def read(timeout):
@@ -41,7 +44,9 @@ def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect
             raise ValueError('Expected full bridge robot snapshot')
         ready = [robot['id'] for robot in robots if robot.get('ready') is True
                  and robot.get('request_id') is None and robot.get('state') == 'idle']
-        if not ready: return None
+        # Drain a claim already in flight, but avoid starting one during shutdown.
+        if not ready or (stop is not None and stop.is_set()):
+            return None
         fresh_at = clock()
         response = client.post('/worker/claim', headers=headers, json={'worker_id': worker_id, 'robot_ids': ready})
         response.raise_for_status()
@@ -90,13 +95,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--once', action='store_true', help='exit after one claim attempt')
     args = parser.parse_args()
+    stop = Event()
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signum, lambda *_: stop.set())
     try:
         with httpx.Client(base_url=os.environ.get('NODEAI_API_URL', 'http://127.0.0.1:8000'), timeout=5) as client:
-            while True:
+            while not stop.is_set():
                 result = run_once(client, os.environ['NODEAI_WORKER_TOKEN'],
-                    os.environ.get('NODEAI_WORKER_ID', 'worker1'), os.environ.get('NODEAI_BRIDGE_URL', 'ws://127.0.0.1:8765'))
+                    os.environ.get('NODEAI_WORKER_ID', 'worker1'), os.environ.get('NODEAI_BRIDGE_URL', 'ws://127.0.0.1:8765'),
+                    stop=stop)
                 if result: print(json.dumps({'mission_id': result['id'], 'state': result['state']}), flush=True)
-                if args.once: break
+                if args.once or stop.is_set(): break
                 if result is None:
                     wait_for_work(os.environ.get('NODEAI_AMQP_URL'))
     except (KeyError, OSError, ValueError, httpx.HTTPError, WebSocketException) as error:
