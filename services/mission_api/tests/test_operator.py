@@ -67,7 +67,8 @@ def test_wait_stops_without_resubmitting(outcome, monkeypatch):
 
     def respond(request):
         assert request.method == "GET"
-        return httpx.Response(200, json={"schema_version": 1, "state": next(states)})
+        return httpx.Response(200, json={"schema_version": 1, "id": request.url.path.split("/")[-1],
+                                         "state": next(states)})
 
     with Missions("http://testserver", "test", transport=httpx.MockTransport(respond)) as api:
         result = api.wait("00000000-0000-0000-0000-000000000001")
@@ -84,7 +85,8 @@ def test_wait_caps_sleep_and_does_not_poll_after_deadline(monkeypatch):
 
     def respond(request):
         calls.append(now)
-        return httpx.Response(200, json={"schema_version": 1, "state": "running"})
+        return httpx.Response(200, json={"schema_version": 1, "id": request.url.path.split("/")[-1],
+                                         "state": "running"})
 
     from types import SimpleNamespace
     monkeypatch.setattr("nodeai_operator.time", SimpleNamespace(monotonic=lambda: now, sleep=sleep))
@@ -116,3 +118,17 @@ def test_wait_command_reports_outcome(monkeypatch, capsys, state, code):
         assert not output.out and "still pending" in output.err
     else:
         assert state in output.out
+
+
+@pytest.mark.parametrize("method", ["get", "wait"])
+@pytest.mark.parametrize("returned", [None, "00000000-0000-0000-0000-000000000002"])
+def test_wrong_mission_cannot_signal_success(method, returned):
+    def respond(request):
+        data = {"schema_version": 1, "state": "succeeded"}
+        if returned is not None:
+            data["id"] = returned
+        return httpx.Response(200, json=data)
+
+    with Missions("http://testserver", "test", transport=httpx.MockTransport(respond)) as api:
+        with pytest.raises(ValueError, match="requested mission"):
+            getattr(api, method)("00000000-0000-0000-0000-000000000001")
