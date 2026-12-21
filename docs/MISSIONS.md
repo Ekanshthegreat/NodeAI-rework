@@ -137,6 +137,17 @@ curl -H 'Authorization: Bearer operator-local-development' \
   http://127.0.0.1:8000/metrics
 ```
 
+If the queue grows, compare these gauges from the same database snapshot.
+
+- `nodeai_eligible_missions` counts queued missions whose robot has no active
+  mission. Several waiting missions can target the same free robot.
+- `nodeai_oldest_eligible_seconds` measures time since submission for the
+  oldest such mission, including any earlier blocked time. Zero when none qualify.
+
+With a backlog and zero eligible missions, inspect active and unknown missions.
+If eligible work ages, check worker health and robot coverage. These gauges
+do not check worker subscriptions or temporary row locks.
+
 ## Work on the service
 
 Set `NODEAI_DATABASE_URL` to a dedicated PostgreSQL database using the
