@@ -162,3 +162,5 @@ and exits nonzero on storage failure; `--interval 5` sets seconds between batche
 (1–300). The daemon logs storage failures without connection details and retries
 next tick. SIGINT/SIGTERM stop it after any current database operation.
 Multiple instances skip each other's locked rows; neither sends robot commands.
+
+See the [worker restart drill](../deploy/worker/README.md) for graceful shutdown and forced termination.
