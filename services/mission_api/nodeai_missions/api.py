@@ -121,12 +121,16 @@ def create_app(database_url, api_token, worker_token, amqp_url=None):
 
     @app.get('/metrics', dependencies=[operator], response_class=Response)
     def metrics():
-        counts, expired = store.mission_counts()
+        snapshot = store.mission_metrics()
         lines = ['# TYPE nodeai_missions gauge']
-        lines.extend(f'nodeai_missions{{state="{state}"}} {count}' for state, count in counts.items())
+        lines.extend(f'nodeai_missions{{state="{state}"}} {count}' for state, count in snapshot.counts.items())
         lines.extend([
             '# TYPE nodeai_expired_leases gauge',
-            f'nodeai_expired_leases {expired}',
+            f'nodeai_expired_leases {snapshot.expired}',
+            '# TYPE nodeai_eligible_missions gauge',
+            f'nodeai_eligible_missions {snapshot.eligible}',
+            '# TYPE nodeai_oldest_eligible_seconds gauge',
+            f'nodeai_oldest_eligible_seconds {snapshot.oldest_eligible_seconds}',
         ])
         return Response('\n'.join(lines) + '\n', media_type='text/plain; version=0.0.4')
 

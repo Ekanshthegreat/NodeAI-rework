@@ -2,7 +2,18 @@
 
 The browser simulator, mission service and recorded ROS run currently have separate
 execution paths. The goal is one explainable, fault-tested operator path.
-Existing merged baseline: 9257d28; API/worker/recovery suite: 23 tests.
+
+## Next failure drill
+
+Queue work for two robots. Stop one worker after its robot accepts a command
+but before it acknowledges dispatch. Leave the other robot without a worker.
+Use [queue metrics](../MISSIONS.md#inspect-mission-state) to distinguish the
+two cases. Record the event history and count actual robot commands across a
+restart. A replacement worker must leave uncertain actions for reconciliation.
+
+If worker pools move to Kubernetes, test a Go controller against repeated
+reconciliation and deleted worker pods. Limit its ownership to Deployments.
+Mission leases and action outcomes stay in PostgreSQL.
 
 ## Ordered increments
 

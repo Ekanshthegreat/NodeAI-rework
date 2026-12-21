@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import uuid
 from sqlalchemy import create_engine, exists, func, select, text
@@ -49,6 +50,22 @@ def expire_batch(session):
     return len(expired)
 
 
+@dataclass(frozen=True)
+class MissionMetrics:
+    counts: dict[str, int]
+    expired: int
+    eligible: int
+    oldest_eligible_seconds: float
+
+
+def eligible_for_dispatch():
+    active = aliased(Mission)
+    occupied = exists(select(active.id).where(
+        active.robot_id == Mission.robot_id, active.state.in_(ACTIVE)
+    ))
+    return (Mission.state == 'queued') & ~occupied
+
+
 class Store:
     def __init__(self, url):
         if not url.startswith('postgresql+psycopg://'):
@@ -61,18 +78,29 @@ class Store:
         with self.engine.connect() as connection:
             connection.execute(text('SELECT id FROM missions LIMIT 0'))
 
-    def mission_counts(self):
+    def mission_metrics(self) -> MissionMetrics:
+        # One SQL snapshot so a concurrent claim cannot split the gauges.
         expired = func.count().filter(
             Mission.state.in_(LEASED), Mission.lease_until < func.now()
         )
-        query = select(Mission.state, func.count(), expired).group_by(Mission.state)
+        eligible = eligible_for_dispatch()
+        oldest = func.min(Mission.created_at).filter(eligible)
+        query = select(
+            Mission.state, func.count(), expired,
+            func.count().filter(eligible), func.now() - oldest,
+        ).group_by(Mission.state)
         counts = dict.fromkeys(('queued', *ACTIVE, *TERMINAL), 0)
-        expired_count = 0
+        expired_count = eligible_count = 0
+        age = 0.0
         with self.sessions() as session:
-            for state, count, expired_in_state in session.execute(query):
+            for state, count, overdue, available, wait in session.execute(query):
                 counts[state] = count
-                expired_count += expired_in_state
-        return counts, expired_count
+                expired_count += overdue
+                if state == 'queued':
+                    eligible_count = available
+                    if wait is not None:
+                        age = max(0.0, wait.total_seconds())
+        return MissionMetrics(counts, expired_count, eligible_count, age)
 
     def submit(self, key, payload):
         with self.sessions.begin() as session:
@@ -117,9 +145,8 @@ class Store:
         try:
             with self.sessions.begin() as session:
                 expire_batch(session)
-                active = aliased(Mission)
-                mission = session.scalar(select(Mission).where(Mission.state == 'queued', Mission.robot_id.in_(robots),
-                    ~exists(select(active.id).where(active.robot_id == Mission.robot_id, active.state.in_(ACTIVE))))
+                mission = session.scalar(select(Mission).where(
+                    eligible_for_dispatch(), Mission.robot_id.in_(robots))
                     .order_by(Mission.created_at, Mission.id).with_for_update(skip_locked=True).limit(1))
                 if mission is None: return None
                 mission.worker_id, mission.dispatch_token = worker, uuid.uuid4()

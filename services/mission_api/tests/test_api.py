@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import uuid
-from sqlalchemy import update
+from sqlalchemy import func, update
 from nodeai_missions.models import Mission
 
 PAYLOAD = {'robot_id': 'agv1', 'targets': [{'x': 1, 'y': 2, 'yaw': 0}]}
@@ -18,10 +18,10 @@ def test_full_queue_preserves_idempotency_and_frees_capacity_on_claim(client, ap
     assert rejected.headers['retry-after'] == '5'
     assert submit(client, operator, 'one').json()['id'] == first.json()['id']
     assert submit(client, operator, 'one', {**PAYLOAD, 'robot_id': 'agv2'}).status_code == 409
-    assert app.state.store.mission_counts()[0]['queued'] == 2
+    assert app.state.store.mission_metrics().counts['queued'] == 2
     assert claim(client, worker).status_code == 200
     assert submit(client, operator, 'three').status_code == 201
-    assert app.state.store.mission_counts()[0]['queued'] == 2
+    assert app.state.store.mission_metrics().counts['queued'] == 2
 
 
 def test_queue_limit_is_shared_across_api_instances(client, app, operator, monkeypatch):
@@ -37,7 +37,7 @@ def test_queue_limit_is_shared_across_api_instances(client, app, operator, monke
         with ThreadPoolExecutor(max_workers=8) as pool:
             replies = list(pool.map(lambda i: submit(client if i % 2 else second, operator, f'load-{i}'), range(8)))
     assert sorted(r.status_code for r in replies) == [201, 201, 503, 503, 503, 503, 503, 503]
-    assert app.state.store.mission_counts()[0]['queued'] == 2
+    assert app.state.store.mission_metrics().counts['queued'] == 2
     with app.state.store.sessions() as session:
         assert session.scalar(select(func.count()).select_from(MissionEvent)) == 2
 
@@ -237,10 +237,12 @@ def test_metrics_report_expired_leases_without_changing_mission_state(client, ap
     assert 'nodeai_missions{state="dispatching"} 1' in response.text
     assert 'nodeai_missions{state="unknown"} 0' in response.text
     assert 'nodeai_expired_leases 1' in response.text
+    assert 'nodeai_eligible_missions 0' in response.text
     assert claim(client, worker).status_code == 204
     response = client.get('/metrics', headers=operator)
     assert 'nodeai_missions{state="unknown"} 1' in response.text
     assert 'nodeai_expired_leases 0' in response.text
+    assert 'nodeai_eligible_missions 0' in response.text
 
 
 def test_late_running_report_commits_expiry_before_returning_conflict(client, app, operator, worker):
@@ -289,7 +291,8 @@ def test_claim_bounds_expiry_work_and_eventually_reconciles_backlog(client, app,
     # Each claim does bounded recovery work, even when it finds no queued mission.
     for expected_unknown in (2, 4, 5):
         assert claim(client, worker).status_code == 204
-        counts, expired = app.state.store.mission_counts()
+        snapshot = app.state.store.mission_metrics()
+        counts, expired = snapshot.counts, snapshot.expired
         assert counts['unknown'] == expected_unknown
         assert counts['dispatching'] == 5 - expected_unknown
         assert expired == 5 - expected_unknown
@@ -338,3 +341,30 @@ def test_recovery_skips_locked_dispatch_and_revisits_it(client, app, operator, w
         assert app.state.store.expire_leases() == 0
     assert app.state.store.expire_leases() == 1
     assert app.state.store.expire_leases() == 0
+
+
+def test_queue_age_excludes_occupied_robots(client, app, operator, worker):
+    def gauges():
+        response = client.get('/metrics', headers=operator)
+        assert response.status_code == 200
+        return {line.split()[0]: float(line.split()[1]) for line in response.text.splitlines()
+                if line.startswith('nodeai_')}
+
+    assert gauges()['nodeai_oldest_eligible_seconds'] == 0
+    submit(client, operator)
+    assert claim(client, worker).status_code == 200
+    submit(client, operator, 'blocked')
+    submit(client, operator, 'free', {**PAYLOAD, 'robot_id': 'agv2'})
+    with app.state.store.engine.begin() as connection:
+        for robot, seconds in [('agv1', 3600), ('agv2', 120)]:
+            connection.execute(update(Mission).where(Mission.robot_id == robot,
+                Mission.state == 'queued').values(created_at=func.now() - timedelta(seconds=seconds)))
+
+    before = gauges()
+    assert before['nodeai_missions{state="queued"}'] == 2
+    assert before['nodeai_eligible_missions'] == 1
+    assert 120 <= before['nodeai_oldest_eligible_seconds'] < 3600
+    assert claim(client, worker, robots=['agv1', 'agv2']).json()['robot_id'] == 'agv2'
+    after = gauges()
+    assert after['nodeai_missions{state="queued"}'] == 1
+    assert after['nodeai_eligible_missions'] == after['nodeai_oldest_eligible_seconds'] == 0
