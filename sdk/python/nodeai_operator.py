@@ -16,6 +16,14 @@ def _check_schema(row: dict) -> None:
         raise ValueError("expected a version 1 mission service response")
 
 
+def _read_mission(response: httpx.Response, expected_id: str) -> dict:
+    mission = response.raise_for_status().json()
+    _check_schema(mission)
+    if mission.get("id") != expected_id:
+        raise ValueError("response does not match requested mission")
+    return mission
+
+
 class Missions:
     def __init__(self, url: str, token: str, *, transport: httpx.BaseTransport | None = None):
         if not token.strip():
@@ -46,22 +54,20 @@ class Missions:
         return mission
 
     def get(self, mission_id: str) -> dict:
-        response = self._http.get(f"/missions/{UUID(mission_id)}")
-        mission = response.raise_for_status().json()
-        _check_schema(mission)
-        return mission
+        requested = str(UUID(mission_id))
+        return _read_mission(self._http.get(f"/missions/{requested}"), requested)
 
     def wait(self, mission_id: str, *, timeout: float = 40, interval: float = 0.5) -> dict:
         """Poll until completion or uncertainty. Never cancel or resubmit a mission."""
         if not all(math.isfinite(v) and v > 0 for v in (timeout, interval)):
             raise ValueError("timeout and interval must be positive and finite")
+        requested = str(UUID(mission_id))
         deadline = time.monotonic() + timeout
         while (remaining := deadline - time.monotonic()) > 0:
             response = self._http.get(
-                f"/missions/{UUID(mission_id)}", timeout=min(remaining, 5)
+                f"/missions/{requested}", timeout=min(remaining, 5)
             )
-            mission = response.raise_for_status().json()
-            _check_schema(mission)
+            mission = _read_mission(response, requested)
             state = mission.get("state")
             if state in ("succeeded", "failed", "cancelled", "rejected", "unknown"):
                 return mission
