@@ -55,6 +55,37 @@ def local_worker(api, bridge, name):
                 process.kill()
 
 
+def kubectl(*args):
+    return subprocess.check_output(
+        ['kubectl', '--context=kind-nodeai-drain', '-n', 'nodeai-test', *args],
+        text=True, timeout=45).strip()
+
+
+@contextmanager
+def cluster_worker(api, bridge, name):
+    deployment = 'deployment/nodeai-worker'
+    kubectl('set', 'env', deployment, f'NODEAI_API_URL={api}', f'NODEAI_BRIDGE_URL={bridge}')
+    kubectl('scale', deployment, '--replicas=1')
+    pod = None
+
+    def drain():
+        nonlocal pod
+        pod = kubectl('get', 'pods', '-l', 'app=nodeai-worker', '-o', 'name')
+        assert pod.startswith('pod/') and '\n' not in pod
+        kubectl('scale', deployment, '--replicas=0')
+        # Keep the bridge reply pending until the pod is terminating.
+        if name == 'first':
+            kubectl('wait', '--for=jsonpath={.metadata.deletionTimestamp}', pod, '--timeout=20s')
+
+    try:
+        kubectl('rollout', 'status', deployment, '--timeout=35s')
+        yield drain
+        assert pod
+        kubectl('wait', '--for=delete', pod, '--timeout=30s')
+    finally:
+        kubectl('scale', deployment, '--replicas=0')
+
+
 def test_drain_and_replace(app, client, operator):
     first = submit(client, operator, 'first').json()['id']
     second = submit(client, operator, 'second').json()['id']
@@ -79,8 +110,9 @@ def test_drain_and_replace(app, client, operator):
     def read(mission):
         return client.get(f'/missions/{mission}', headers=operator).raise_for_status().json()
 
-    host = '127.0.0.1'
-    worker = local_worker
+    gateway = os.getenv('NODEAI_KIND_GATEWAY')
+    host = gateway or '127.0.0.1'
+    worker = cluster_worker if gateway else local_worker
     with api_server(app, host) as api, serve(bridge, host, 0) as server:
         url = f'ws://{host}:{server.socket.getsockname()[1]}'
         thread = Thread(target=server.serve_forever, daemon=True)
