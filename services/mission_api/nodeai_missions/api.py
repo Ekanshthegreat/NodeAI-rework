@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from .store import Conflict, Missing, QueueFull, Store
 from .boundary import BoundedJSONBody
 from .broker import notify_worker
+from .tracing import TraceWorkerCalls, configure
 
 ID = Annotated[str, Field(pattern=r'^[A-Za-z0-9_-]{1,64}$')]
 Number = StrictFloat | StrictInt
@@ -91,6 +92,7 @@ def create_app(database_url, api_token, worker_token, amqp_url=None):
     app = FastAPI(title='NodeAI mission service', version='1.0.0', lifespan=lifespan)
     app.state.store = store
     app.add_middleware(BoundedJSONBody)
+    app.add_middleware(TraceWorkerCalls)
     def auth(expected):
         def check(authorization: Annotated[str | None, Header()] = None):
             if authorization is None or not secrets.compare_digest(authorization.encode('utf-8'), ('Bearer ' + expected).encode('utf-8')):
@@ -167,5 +169,6 @@ def create_app(database_url, api_token, worker_token, amqp_url=None):
 
 
 def application():
+    configure("nodeai-api")
     return create_app(os.environ['NODEAI_DATABASE_URL'], os.environ['NODEAI_API_TOKEN'], os.environ['NODEAI_WORKER_TOKEN'],
                       os.environ.get('NODEAI_AMQP_URL'))

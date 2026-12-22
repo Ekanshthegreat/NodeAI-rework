@@ -9,13 +9,16 @@ import httpx
 from websockets.sync.client import connect
 from websockets.exceptions import WebSocketException
 from .broker import wait_for_work
+from .tracing import configure, propagator, traced_dispatch
 
 TERMINAL = {'succeeded', 'cancelled', 'rejected', 'failed'}
 
 
+@traced_dispatch
 def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect, deadline_seconds=150,
              clock=time.monotonic, stop=None):
     headers = {'Authorization': 'Bearer ' + worker_token}
+    propagator.inject(headers)
     with socket_factory(bridge_url, origin='http://localhost:5173', open_timeout=3, max_size=65536) as socket:
         def read(timeout):
             raw = socket.recv(timeout=timeout)
@@ -92,6 +95,7 @@ def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect
 
 
 def main():
+    configure("nodeai-worker")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--once', action='store_true', help='exit after one claim attempt')
     args = parser.parse_args()

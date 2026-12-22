@@ -175,3 +175,14 @@ next tick. SIGINT/SIGTERM stop it after any current database operation.
 Multiple instances skip each other's locked rows; neither sends robot commands.
 
 See the [worker restart drill](../deploy/worker/README.md) for graceful shutdown and forced termination.
+
+## Trace one worker poll
+
+Set `NODEAI_TRACE_CONSOLE=1` on both the API and worker processes before
+starting them. The console exporter writes JSON spans to stderr. Match
+the trace ID on `worker.dispatch` with the API's claim, heartbeat and report
+spans. An idle poll has a claim with HTTP 204 when the bridge is ready
+but the queue is empty. A busy bridge can skip the claim entirely.
+
+The trace covers one poll, not the original submission or the ROS action.
+The exporter runs synchronously, so leave it disabled for benchmarks.
