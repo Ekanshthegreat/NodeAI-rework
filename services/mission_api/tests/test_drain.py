@@ -73,9 +73,9 @@ def cluster_worker(api, bridge, name):
         pod = kubectl('get', 'pods', '-l', 'app=nodeai-worker', '-o', 'name')
         assert pod.startswith('pod/') and '\n' not in pod
         kubectl('scale', deployment, '--replicas=0')
-        # Keep the bridge reply pending until the pod is terminating.
+        # A deletion timestamp can precede kubelet delivery of SIGTERM.
         if name == 'first':
-            kubectl('wait', '--for=jsonpath={.metadata.deletionTimestamp}', pod, '--timeout=20s')
+            until(lambda: 'worker draining: claims disabled' in kubectl('logs', pod), timeout=20)
 
     try:
         kubectl('rollout', 'status', deployment, '--timeout=35s')

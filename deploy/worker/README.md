@@ -35,7 +35,9 @@ polls the API. A running pod alone does not demonstrate bridge connectivity.
 
 The mission job runs `services/mission_api/tests/test_drain.py` twice. Locally
 it signals a subprocess. In kind it scales the Deployment to zero while a
-WebSocket fixture holds the first reply. A new pod must finish the second
+WebSocket fixture holds the first reply. The fixture waits for the worker's
+drain log before replying. Kubernetes can mark a pod for deletion before
+the worker receives SIGTERM, so claims are still possible in that interval. A new pod must finish the second
 mission with a different worker ID. The test expects two distinct commands
 in total.
 
