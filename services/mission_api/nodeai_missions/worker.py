@@ -9,13 +9,14 @@ import httpx
 from websockets.sync.client import connect
 from websockets.exceptions import WebSocketException
 from .broker import wait_for_work
+from .tracing import configure, traced_dispatch, worker_post
 
 TERMINAL = {'succeeded', 'cancelled', 'rejected', 'failed'}
 
 
+@traced_dispatch
 def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect, deadline_seconds=150,
              clock=time.monotonic, stop=None):
-    headers = {'Authorization': 'Bearer ' + worker_token}
     with socket_factory(bridge_url, origin='http://localhost:5173', open_timeout=3, max_size=65536) as socket:
         def read(timeout):
             raw = socket.recv(timeout=timeout)
@@ -48,15 +49,14 @@ def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect
         if not ready or (stop is not None and stop.is_set()):
             return None
         fresh_at = clock()
-        response = client.post('/worker/claim', headers=headers, json={'worker_id': worker_id, 'robot_ids': ready})
-        response.raise_for_status()
+        response = worker_post(client, worker_token, '/worker/claim',
+                               {'worker_id': worker_id, 'robot_ids': ready})
         if response.status_code == 204: return None
         mission = response.json()
         ownership = {'worker_id': worker_id, 'dispatch_token': mission['dispatch_token']}
         def report(state, detail):
-            response = client.post(f"/worker/{mission['id']}/report", headers=headers,
-                                   json={**ownership, 'state': state, 'detail': str(detail)[:500] or state})
-            response.raise_for_status()
+            response = worker_post(client, worker_token, f"/worker/{mission['id']}/report",
+                                   {**ownership, 'state': state, 'detail': str(detail)[:500] or state})
             return response.json()
         try:
             targets = mission['request']['targets']
@@ -74,8 +74,7 @@ def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect
             next_heartbeat = clock() + 5
             while clock() < until:
                 if clock() >= next_heartbeat:
-                    response = client.post(f"/worker/{mission['id']}/heartbeat", headers=headers, json=ownership)
-                    response.raise_for_status()
+                    response = worker_post(client, worker_token, f"/worker/{mission['id']}/heartbeat", ownership)
                     if response.json()['state'] == 'unknown': return report('unknown', 'Worker lease expired')
                     next_heartbeat = clock() + 5
                 try: message = read(min(5, max(.01, until-clock()), max(.01, next_heartbeat-clock())))
@@ -92,6 +91,7 @@ def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect
 
 
 def main():
+    configure("nodeai-worker")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--once', action='store_true', help='exit after one claim attempt')
     args = parser.parse_args()
