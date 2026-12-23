@@ -37,6 +37,18 @@ def safe_span(name, **kwargs):
             raise
 
 
+def worker_post(client, token, path, payload):
+    # Inject per call so retries and heartbeats have distinct parent spans.
+    operation = path.rsplit('/', 1)[-1]
+    with safe_span(f'worker.{operation}', kind=trace.SpanKind.CLIENT) as span:
+        headers = {'Authorization': 'Bearer ' + token}
+        propagator.inject(headers)
+        response = client.post(path, headers=headers, json=payload)
+        span.set_attribute('http.response.status_code', response.status_code)
+        response.raise_for_status()
+        return response
+
+
 def traced_dispatch(run):
     @wraps(run)
     def wrapped(*args, **kwargs):

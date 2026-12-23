@@ -186,3 +186,8 @@ but the queue is empty. A busy bridge can skip the claim entirely.
 
 The trace covers one poll, not the original submission or the ROS action.
 The exporter runs synchronously, so leave it disabled for benchmarks.
+
+Each outbound claim, heartbeat or report has a client span around the HTTP
+call and a nested API span. Compare durations to separate server processing
+from connection, transport and client overhead. Their difference includes
+all three costs and cannot isolate network latency alone.
