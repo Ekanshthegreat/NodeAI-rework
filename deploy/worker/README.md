@@ -30,3 +30,17 @@ polls the API. A running pod alone does not demonstrate bridge connectivity.
    The test kills a worker process after a WebSocket fixture receives the
    command. It advances lease expiry in PostgreSQL and verifies that even an
    idle bridge cannot unblock the robot before operator reconciliation.
+
+### What CI exercises
+
+The mission job runs `services/mission_api/tests/test_drain.py` twice. Locally
+it signals a subprocess. In kind it scales the Deployment to zero while a
+WebSocket fixture holds the first reply. The fixture waits for the worker's
+drain log before replying. Kubernetes can mark a pod for deletion before
+the worker receives SIGTERM, so claims are still possible in that interval. A new pod must finish the second
+mission with a different worker ID. The test expects two distinct commands
+in total.
+
+Only the workers run inside kind. The API and simulated bridge bind to the
+runner's Docker gateway on ephemeral ports. PostgreSQL stays on the runner.
+This checks worker handoff, not ROS navigation or physical movement.

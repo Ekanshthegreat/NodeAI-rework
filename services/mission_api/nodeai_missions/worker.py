@@ -96,8 +96,15 @@ def main():
     parser.add_argument('--once', action='store_true', help='exit after one claim attempt')
     args = parser.parse_args()
     stop = Event()
+
+    def drain(*_):
+        if not stop.is_set():
+            stop.set()
+            # Avoid re-entering buffered logging from a signal handler.
+            os.write(2, b'worker draining: claims disabled\n')
+
     for signum in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(signum, lambda *_: stop.set())
+        signal.signal(signum, drain)
     try:
         with httpx.Client(base_url=os.environ.get('NODEAI_API_URL', 'http://127.0.0.1:8000'), timeout=5) as client:
             while not stop.is_set():
