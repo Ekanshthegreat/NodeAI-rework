@@ -45,6 +45,8 @@ def worker_post(client, token, path, payload):
         propagator.inject(headers)
         response = client.post(path, headers=headers, json=payload)
         span.set_attribute('http.response.status_code', response.status_code)
+        if response.status_code >= 400:
+            span.set_attribute('error.type', str(response.status_code))
         response.raise_for_status()
         return response
 
@@ -83,6 +85,7 @@ class TraceWorkerCalls:
                     status = message['status']
                     span.set_attribute('http.response.status_code', status)
                     if status >= 500:
+                        span.set_attribute('error.type', str(status))
                         span.set_status(trace.StatusCode.ERROR)
                 await send(message)
 

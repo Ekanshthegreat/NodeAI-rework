@@ -67,5 +67,7 @@ def test_failed_claim_marks_the_client_span_without_recording_the_token(client, 
     assert outbound.name == 'worker.claim'
     assert outbound.attributes['http.response.status_code'] == 401
     assert outbound.status.status_code == tracing.trace.StatusCode.ERROR
+    assert outbound.attributes['error.type'] == '401'
+    assert 'error.type' not in server.attributes
     for span in (server, outbound, dispatch):
         assert 'bad-secret' not in span.to_json()
