@@ -71,6 +71,25 @@ jobs:
         env:
           NODEAI_TEST_DATABASE_URL: postgresql+psycopg://postgres:nodeai-test-only@127.0.0.1:5432/nodeai_test
         run: pytest services/mission_api/tests -q
+      - name: Create an isolated worker cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: nodeai-drain
+      - name: Drain a Kubernetes worker during an active mission
+        env:
+          NODEAI_TEST_DATABASE_URL: postgresql+psycopg://postgres:nodeai-test-only@127.0.0.1:5432/nodeai_test
+        run: |
+          docker build -t nodeai-worker:local -f services/mission_api/Dockerfile .
+          kind load docker-image nodeai-worker:local --name nodeai-drain
+          kubectl create namespace nodeai-test
+          kubectl -n nodeai-test create secret generic nodeai-worker --from-literal=token=worker-test-token
+          kubectl -n nodeai-test apply -k deploy/worker
+          export NODEAI_KIND_GATEWAY=$(docker network inspect kind --format '{{range .IPAM.Config}}{{println .Gateway}}{{end}}' | grep -m1 '^[0-9.]*$')
+          test -n "$NODEAI_KIND_GATEWAY"
+          pytest services/mission_api/tests/test_drain.py -q
+      - name: Inspect worker pods
+        if: failure()
+        run: kubectl -n nodeai-test describe pods
       - name: Start the mission and ROS fixture stack
         env:
           NODEAI_API_PORT: '18000'

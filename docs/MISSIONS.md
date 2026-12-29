@@ -137,6 +137,17 @@ curl -H 'Authorization: Bearer operator-local-development' \
   http://127.0.0.1:8000/metrics
 ```
 
+If the queue grows, compare these gauges from the same database snapshot.
+
+- `nodeai_eligible_missions` counts queued missions whose robot has no active
+  mission. Several waiting missions can target the same free robot.
+- `nodeai_oldest_eligible_seconds` measures time since submission for the
+  oldest such mission, including any earlier blocked time. Zero when none qualify.
+
+With a backlog and zero eligible missions, inspect active and unknown missions.
+If eligible work ages, check worker health and robot coverage. These gauges
+do not check worker subscriptions or temporary row locks.
+
 ## Work on the service
 
 Set `NODEAI_DATABASE_URL` to a dedicated PostgreSQL database using the
@@ -162,3 +173,21 @@ and exits nonzero on storage failure; `--interval 5` sets seconds between batche
 (1–300). The daemon logs storage failures without connection details and retries
 next tick. SIGINT/SIGTERM stop it after any current database operation.
 Multiple instances skip each other's locked rows; neither sends robot commands.
+
+See the [worker restart drill](../deploy/worker/README.md) for graceful shutdown and forced termination.
+
+## Trace one worker poll
+
+Set `NODEAI_TRACE_CONSOLE=1` on both the API and worker processes before
+starting them. The console exporter writes JSON spans to stderr. Match
+the trace ID on `worker.dispatch` with the API's claim, heartbeat and report
+spans. An idle poll has a claim with HTTP 204 when the bridge is ready
+but the queue is empty. A busy bridge can skip the claim entirely.
+
+The trace covers one poll, not the original submission or the ROS action.
+The exporter runs synchronously, so leave it disabled for benchmarks.
+
+Each outbound claim, heartbeat or report has a client span around the HTTP
+call and a nested API span. Compare durations to separate server processing
+from connection, transport and client overhead. Their difference includes
+all three costs and cannot isolate network latency alone.

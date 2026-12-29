@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from .store import Conflict, Missing, QueueFull, Store
 from .boundary import BoundedJSONBody
 from .broker import notify_worker
+from .tracing import TraceWorkerCalls, configure
 
 ID = Annotated[str, Field(pattern=r'^[A-Za-z0-9_-]{1,64}$')]
 Number = StrictFloat | StrictInt
@@ -91,6 +92,7 @@ def create_app(database_url, api_token, worker_token, amqp_url=None):
     app = FastAPI(title='NodeAI mission service', version='1.0.0', lifespan=lifespan)
     app.state.store = store
     app.add_middleware(BoundedJSONBody)
+    app.add_middleware(TraceWorkerCalls)
     def auth(expected):
         def check(authorization: Annotated[str | None, Header()] = None):
             if authorization is None or not secrets.compare_digest(authorization.encode('utf-8'), ('Bearer ' + expected).encode('utf-8')):
@@ -121,12 +123,16 @@ def create_app(database_url, api_token, worker_token, amqp_url=None):
 
     @app.get('/metrics', dependencies=[operator], response_class=Response)
     def metrics():
-        counts, expired = store.mission_counts()
+        snapshot = store.mission_metrics()
         lines = ['# TYPE nodeai_missions gauge']
-        lines.extend(f'nodeai_missions{{state="{state}"}} {count}' for state, count in counts.items())
+        lines.extend(f'nodeai_missions{{state="{state}"}} {count}' for state, count in snapshot.counts.items())
         lines.extend([
             '# TYPE nodeai_expired_leases gauge',
-            f'nodeai_expired_leases {expired}',
+            f'nodeai_expired_leases {snapshot.expired}',
+            '# TYPE nodeai_eligible_missions gauge',
+            f'nodeai_eligible_missions {snapshot.eligible}',
+            '# TYPE nodeai_oldest_eligible_seconds gauge',
+            f'nodeai_oldest_eligible_seconds {snapshot.oldest_eligible_seconds}',
         ])
         return Response('\n'.join(lines) + '\n', media_type='text/plain; version=0.0.4')
 
@@ -163,5 +169,6 @@ def create_app(database_url, api_token, worker_token, amqp_url=None):
 
 
 def application():
+    configure("nodeai-api")
     return create_app(os.environ['NODEAI_DATABASE_URL'], os.environ['NODEAI_API_TOKEN'], os.environ['NODEAI_WORKER_TOKEN'],
                       os.environ.get('NODEAI_AMQP_URL'))

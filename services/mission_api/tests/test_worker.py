@@ -130,3 +130,46 @@ def test_lost_claim_reply_does_not_allow_restart_to_redispatch(client, app, oper
     assert claim(client, worker, 'third-worker').status_code == 204
     events = client.get(f"/missions/{mission['id']}/events", headers=operator).json()
     assert [event['state'] for event in events] == ['queued', 'dispatching', 'unknown']
+
+
+def test_shutdown_before_claim_leaves_the_queue_alone(client, operator, worker):
+    from threading import Event
+    stop = Event()
+    stop.set()
+    mission = submit(client, operator).json()
+    bridge = Bridge()
+    assert run_once(client, 'worker-test-token', 'closing', 'ws://fixture',
+                    socket_factory=lambda *a, **kw: bridge, stop=stop) is None
+    assert not bridge.sent
+    assert claim(client, worker).json()['id'] == mission['id']
+
+
+def test_sigterm_drains_one_dispatch_and_exits(client, operator, monkeypatch):
+    import signal
+    from nodeai_missions import worker
+
+    first = submit(client, operator).json()
+    second = submit(client, operator, 'next').json()
+    bridge = Bridge()
+    send = bridge.send
+
+    def terminate_after_send(text):
+        send(text)
+        signal.raise_signal(signal.SIGTERM)
+
+    bridge.send = terminate_after_send
+    def dispatch(*args, **kwargs):
+        assert not bridge.sent, 'worker attempted another claim during shutdown'
+        return run_once(client, *args[1:], socket_factory=lambda *a, **kw: bridge, **kwargs)
+
+    monkeypatch.setattr(worker, 'run_once', dispatch)
+    monkeypatch.setenv('NODEAI_WORKER_TOKEN', 'worker-test-token')
+    monkeypatch.setattr('sys.argv', ['worker'])
+    previous = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGINT)}
+    try:
+        worker.main()
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+    for mission, expected in [(first, 'succeeded'), (second, 'queued')]:
+        assert client.get(f"/missions/{mission['id']}", headers=operator).json()['state'] == expected
