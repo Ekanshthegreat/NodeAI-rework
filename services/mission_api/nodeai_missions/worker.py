@@ -40,11 +40,13 @@ def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect
         snapshot = read(3)
         robots = snapshot.get('robots', [])
         if (snapshot.get('type') != 'robots' or not isinstance(robots, list)
-                or any(not isinstance(robot, dict) for robot in robots) or len(robots) != len(advertised)
+                or len(robots) != len(advertised)
+                or any(not isinstance(robot, dict) or not isinstance(robot.get('id'), str)
+                       for robot in robots)
                 or {robot.get('id') for robot in robots} != set(advertised)):
             raise ValueError('Expected full bridge robot snapshot')
         ready = [robot['id'] for robot in robots if robot.get('ready') is True
-                 and robot.get('request_id') is None and robot.get('state') == 'idle']
+                 and 'request_id' in robot and robot['request_id'] is None and robot.get('state') == 'idle']
         # Drain a claim already in flight, but avoid starting one during shutdown.
         if not ready or (stop is not None and stop.is_set()):
             return None
