@@ -4,6 +4,7 @@ from functools import wraps
 import os
 import sys
 
+import httpx
 from opentelemetry import trace
 from opentelemetry.context import Context
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
@@ -43,8 +44,15 @@ def worker_post(client, token, path, payload):
     with safe_span(f'worker.{operation}', kind=trace.SpanKind.CLIENT) as span:
         headers = {'Authorization': 'Bearer ' + token}
         propagator.inject(headers)
-        response = client.post(path, headers=headers, json=payload)
+        try:
+            response = client.post(path, headers=headers, json=payload)
+        except httpx.RequestError as error:
+            # Request errors can include a private URL in the message.
+            span.set_attribute('error.type', type(error).__name__)
+            raise
         span.set_attribute('http.response.status_code', response.status_code)
+        if response.status_code >= 400:
+            span.set_attribute('error.type', str(response.status_code))
         response.raise_for_status()
         return response
 
@@ -83,6 +91,7 @@ class TraceWorkerCalls:
                     status = message['status']
                     span.set_attribute('http.response.status_code', status)
                     if status >= 500:
+                        span.set_attribute('error.type', str(status))
                         span.set_status(trace.StatusCode.ERROR)
                 await send(message)
 

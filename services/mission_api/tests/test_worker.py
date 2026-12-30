@@ -173,3 +173,22 @@ def test_sigterm_drains_one_dispatch_and_exits(client, operator, monkeypatch):
             signal.signal(sig, handler)
     for mission, expected in [(first, 'succeeded'), (second, 'queued')]:
         assert client.get(f"/missions/{mission['id']}", headers=operator).json()['state'] == expected
+
+
+def test_idle_robot_needs_an_explicitly_empty_request(client, operator, worker):
+    submit(client, operator)
+    bridge = Bridge()
+    del bridge.messages[1]['robots'][0]['request_id']
+    result = run_once(client, 'worker-test-token', 'worker1', 'ws://fixture',
+                      socket_factory=lambda *a, **kw: bridge)
+    assert result is None
+    assert bridge.sent == []
+    assert claim(client, worker).status_code == 200
+
+
+def test_malformed_robot_id_fails_before_claim():
+    bridge = Bridge()
+    bridge.messages[1]['robots'][0]['id'] = ['agv1']
+    with pytest.raises(ValueError, match='full bridge'):
+        run_once(None, 'worker-test-token', 'worker1', 'ws://fixture',
+                 socket_factory=lambda *a, **kw: bridge)

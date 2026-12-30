@@ -67,5 +67,26 @@ def test_failed_claim_marks_the_client_span_without_recording_the_token(client, 
     assert outbound.name == 'worker.claim'
     assert outbound.attributes['http.response.status_code'] == 401
     assert outbound.status.status_code == tracing.trace.StatusCode.ERROR
+    assert outbound.attributes['error.type'] == '401'
+    assert 'error.type' not in server.attributes
     for span in (server, outbound, dispatch):
         assert 'bad-secret' not in span.to_json()
+
+
+@pytest.mark.parametrize('kind', ['ReadTimeout', 'ConnectError'])
+def test_transport_failure_has_a_category_but_no_request_details(exporter, kind):
+    import httpx
+
+    def fail(request):
+        raise getattr(httpx, kind)('private endpoint', request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(fail), base_url='http://private.test') as client:
+        with pytest.raises(getattr(httpx, kind)):
+            tracing.worker_post(client, 'secret-token', '/worker/claim', {})
+
+    span, = exporter.get_finished_spans()
+    assert span.attributes['error.type'] == kind
+    assert span.status.status_code == tracing.trace.StatusCode.ERROR
+    assert 'http.response.status_code' not in span.attributes
+    assert 'private' not in span.to_json()
+    assert 'secret-token' not in span.to_json()
