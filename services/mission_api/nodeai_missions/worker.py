@@ -85,6 +85,8 @@ def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect
                 if message.get('type') == 'error': return report('rejected', message.get('message', 'Bridge rejected request'))
                 if message.get('type') != 'navigation' or message.get('robot_id') != mission['robot_id']: continue
                 state = message.get('state')
+                if not isinstance(state, str):
+                    return report('unknown', 'Invalid navigation state after dispatch')
                 if state in TERMINAL or state == 'unknown': return report(state, message.get('error') or state)
                 if state in {'accepted', 'running'}: report('running', 'Bridge reported ' + state)
             return report('unknown', 'Worker deadline elapsed; goal outcome requires reconciliation')

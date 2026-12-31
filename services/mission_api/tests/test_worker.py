@@ -192,3 +192,20 @@ def test_malformed_robot_id_fails_before_claim():
     with pytest.raises(ValueError, match='full bridge'):
         run_once(None, 'worker-test-token', 'worker1', 'ws://fixture',
                  socket_factory=lambda *a, **kw: bridge)
+
+
+@pytest.mark.parametrize('state', [[], {}, None, True])
+def test_malformed_navigation_state_holds_robot_after_dispatch(client, operator, worker, state):
+    class BadReply(Bridge):
+        def send(self, text):
+            super().send(text)
+            self.messages[0]['state'] = state
+
+    submit(client, operator)
+    submit(client, operator, 'second')
+    bridge = BadReply()
+    result = run_once(client, 'worker-test-token', 'worker1', 'ws://fixture',
+                      socket_factory=lambda *a, **kw: bridge)
+    assert result['state'] == 'unknown'
+    assert len(bridge.sent) == 1
+    assert claim(client, worker).status_code == 204
