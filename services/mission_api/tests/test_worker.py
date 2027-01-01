@@ -209,3 +209,26 @@ def test_malformed_navigation_state_holds_robot_after_dispatch(client, operator,
     assert result['state'] == 'unknown'
     assert len(bridge.sent) == 1
     assert claim(client, worker).status_code == 204
+
+
+@pytest.mark.parametrize(('reason', 'expected'), [
+    ('Target outside map', 'rejected'),
+    (None, 'unknown'),
+    ('   ', 'unknown'),
+    ({'code': 400}, 'unknown'),
+])
+def test_only_well_formed_bridge_errors_release_a_robot(client, operator, worker, reason, expected):
+    class ErrorReply(Bridge):
+        def send(self, text):
+            super().send(text)
+            self.messages = [dict(version=1, type='error', request_id=self.sent[0]['request_id'],
+                                  message=reason)]
+
+    submit(client, operator)
+    submit(client, operator, 'second')
+    bridge = ErrorReply()
+    result = run_once(client, 'worker-test-token', 'worker1', 'ws://fixture',
+                      socket_factory=lambda *a, **kw: bridge)
+    assert result['state'] == expected
+    assert len(bridge.sent) == 1
+    assert claim(client, worker).status_code == (200 if expected == 'rejected' else 204)

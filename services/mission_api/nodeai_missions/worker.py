@@ -82,7 +82,11 @@ def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect
                 try: message = read(min(5, max(.01, until-clock()), max(.01, next_heartbeat-clock())))
                 except TimeoutError: continue
                 if message.get('request_id') != mission['dispatch_token']: continue
-                if message.get('type') == 'error': return report('rejected', message.get('message', 'Bridge rejected request'))
+                if message.get('type') == 'error':
+                    reason = message.get('message')
+                    if not isinstance(reason, str) or not reason.strip():
+                        return report('unknown', 'Malformed bridge error after dispatch')
+                    return report('rejected', reason)
                 if message.get('type') != 'navigation' or message.get('robot_id') != mission['robot_id']: continue
                 state = message.get('state')
                 if not isinstance(state, str):
