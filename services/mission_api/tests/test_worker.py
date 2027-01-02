@@ -232,3 +232,24 @@ def test_only_well_formed_bridge_errors_release_a_robot(client, operator, worker
     assert result['state'] == expected
     assert len(bridge.sent) == 1
     assert claim(client, worker).status_code == (200 if expected == 'rejected' else 204)
+
+
+@pytest.mark.parametrize('state', ['accepted', 'running'])
+def test_protocol_error_after_acknowledgement_keeps_robot_reserved(client, operator, worker, state):
+    class InterruptedBridge(Bridge):
+        def send(self, text):
+            super().send(text)
+            token = self.sent[0]['request_id']
+            self.messages = [
+                dict(version=1, type='navigation', robot_id='agv1', request_id=token, state=state),
+                dict(version=1, type='error', request_id=token, message='Bridge unavailable'),
+            ]
+
+    submit(client, operator)
+    submit(client, operator, 'second')
+    bridge = InterruptedBridge()
+    result = run_once(client, 'worker-test-token', 'worker1', 'ws://fixture',
+                      socket_factory=lambda *a, **kw: bridge)
+    assert result['state'] == 'unknown'
+    assert len(bridge.sent) == 1
+    assert claim(client, worker).status_code == 204
