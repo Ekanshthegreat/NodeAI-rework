@@ -74,6 +74,7 @@ def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect
             socket.send(json.dumps(command, allow_nan=False))
             until = clock() + deadline_seconds
             next_heartbeat = clock() + 5
+            acknowledged = False
             while clock() < until:
                 if clock() >= next_heartbeat:
                     response = worker_post(client, worker_token, f"/worker/{mission['id']}/heartbeat", ownership)
@@ -82,11 +83,22 @@ def run_once(client, worker_token, worker_id, bridge_url, socket_factory=connect
                 try: message = read(min(5, max(.01, until-clock()), max(.01, next_heartbeat-clock())))
                 except TimeoutError: continue
                 if message.get('request_id') != mission['dispatch_token']: continue
-                if message.get('type') == 'error': return report('rejected', message.get('message', 'Bridge rejected request'))
+                if message.get('type') == 'error':
+                    # A protocol error cannot prove an accepted goal stopped.
+                    if acknowledged:
+                        return report('unknown', 'Bridge error after goal acknowledgement')
+                    reason = message.get('message')
+                    if not isinstance(reason, str) or not reason.strip():
+                        return report('unknown', 'Malformed bridge error after dispatch')
+                    return report('rejected', reason)
                 if message.get('type') != 'navigation' or message.get('robot_id') != mission['robot_id']: continue
                 state = message.get('state')
+                if not isinstance(state, str):
+                    return report('unknown', 'Invalid navigation state after dispatch')
                 if state in TERMINAL or state == 'unknown': return report(state, message.get('error') or state)
-                if state in {'accepted', 'running'}: report('running', 'Bridge reported ' + state)
+                if state in {'accepted', 'running'}:
+                    acknowledged = True
+                    report('running', 'Bridge reported ' + state)
             return report('unknown', 'Worker deadline elapsed; goal outcome requires reconciliation')
         except (OSError, ValueError, TimeoutError, WebSocketException) as error:
             return report('unknown', 'Bridge communication ended: ' + str(error))

@@ -192,3 +192,64 @@ def test_malformed_robot_id_fails_before_claim():
     with pytest.raises(ValueError, match='full bridge'):
         run_once(None, 'worker-test-token', 'worker1', 'ws://fixture',
                  socket_factory=lambda *a, **kw: bridge)
+
+
+@pytest.mark.parametrize('state', [[], {}, None, True])
+def test_malformed_navigation_state_holds_robot_after_dispatch(client, operator, worker, state):
+    class BadReply(Bridge):
+        def send(self, text):
+            super().send(text)
+            self.messages[0]['state'] = state
+
+    submit(client, operator)
+    submit(client, operator, 'second')
+    bridge = BadReply()
+    result = run_once(client, 'worker-test-token', 'worker1', 'ws://fixture',
+                      socket_factory=lambda *a, **kw: bridge)
+    assert result['state'] == 'unknown'
+    assert len(bridge.sent) == 1
+    assert claim(client, worker).status_code == 204
+
+
+@pytest.mark.parametrize(('reason', 'expected'), [
+    ('Target outside map', 'rejected'),
+    (None, 'unknown'),
+    ('   ', 'unknown'),
+    ({'code': 400}, 'unknown'),
+])
+def test_only_well_formed_bridge_errors_release_a_robot(client, operator, worker, reason, expected):
+    class ErrorReply(Bridge):
+        def send(self, text):
+            super().send(text)
+            self.messages = [dict(version=1, type='error', request_id=self.sent[0]['request_id'],
+                                  message=reason)]
+
+    submit(client, operator)
+    submit(client, operator, 'second')
+    bridge = ErrorReply()
+    result = run_once(client, 'worker-test-token', 'worker1', 'ws://fixture',
+                      socket_factory=lambda *a, **kw: bridge)
+    assert result['state'] == expected
+    assert len(bridge.sent) == 1
+    assert claim(client, worker).status_code == (200 if expected == 'rejected' else 204)
+
+
+@pytest.mark.parametrize('state', ['accepted', 'running'])
+def test_protocol_error_after_acknowledgement_keeps_robot_reserved(client, operator, worker, state):
+    class InterruptedBridge(Bridge):
+        def send(self, text):
+            super().send(text)
+            token = self.sent[0]['request_id']
+            self.messages = [
+                dict(version=1, type='navigation', robot_id='agv1', request_id=token, state=state),
+                dict(version=1, type='error', request_id=token, message='Bridge unavailable'),
+            ]
+
+    submit(client, operator)
+    submit(client, operator, 'second')
+    bridge = InterruptedBridge()
+    result = run_once(client, 'worker-test-token', 'worker1', 'ws://fixture',
+                      socket_factory=lambda *a, **kw: bridge)
+    assert result['state'] == 'unknown'
+    assert len(bridge.sent) == 1
+    assert claim(client, worker).status_code == 204
